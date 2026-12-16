@@ -109,7 +109,7 @@ test('A4 height slightly over the bed is clamped to the bed', async () => {
   const scanner = createScanner({ configDir: '/unused', run });
   await scanner.scan(HPAIO_ID, { ...A4_COLOR, area: { x: 0, y: 0, width: 210, height: 297 } });
   const args = calls.at(-1).join(' ');
-  assert.ok(args.includes('-x 210 -y 296.926'), args);
+  assert.ok(args.includes('-x 210 -y 296.876'), args);
 });
 
 test('preview forces 100 dpi and the full bed', async () => {
@@ -118,7 +118,7 @@ test('preview forces 100 dpi and the full bed', async () => {
   const result = await scanner.preview(HPAIO_ID, { ...A4_COLOR, area: { x: 10, y: 10, width: 20, height: 20 } });
   assert.equal(result.dpi, 100);
   const args = calls.at(-1).join(' ');
-  assert.ok(args.includes('--resolution 100 -l 0 -t 0 -x 215.9 -y 296.926'), args);
+  assert.ok(args.includes('--resolution 100 -l 0 -t 0 -x 215.85 -y 296.876'), args);
 });
 
 test('a concurrent scan is rejected as busy', async () => {

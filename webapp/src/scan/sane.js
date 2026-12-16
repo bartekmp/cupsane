@@ -15,6 +15,9 @@ const PREVIEW_DPI = 100;
 // Paper presets (A4 = 297 mm) may slightly exceed the bed (HP: 296.926 mm);
 // such areas are accepted and clamped to the bed.
 const AREA_TOLERANCE_MM = 1;
+// Far edges stay this far inside the reported maximum: SANE fixed-point rounding can push an
+// exact-maximum value just past the device limit, and hpaio then rejects it ("Invalid argument").
+const EDGE_MARGIN_MM = 0.05;
 
 // A real TAB separates the id from the label; device ids never contain one.
 const DEVICE_LIST_FORMAT = '%d\t%v %m%n';
@@ -249,8 +252,8 @@ function clampAreaToBed(area, options) {
   return {
     x: area.x,
     y: area.y,
-    width: roundMm(Math.min(area.width, options.maxWidthMm - area.x)),
-    height: roundMm(Math.min(area.height, options.maxHeightMm - area.y)),
+    width: roundMm(Math.min(area.width, options.maxWidthMm - EDGE_MARGIN_MM - area.x)),
+    height: roundMm(Math.min(area.height, options.maxHeightMm - EDGE_MARGIN_MM - area.y)),
   };
 }
 

@@ -220,6 +220,16 @@ test('runCommand rejects with stderr on non-zero exit', async () => {
   });
 });
 
+test('runCommand kills a hung child even if it ignores SIGTERM', async () => {
+  const script = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
+  const started = Date.now();
+  await assert.rejects(
+    runCommand('h:631', process.execPath, ['-e', script], { timeoutMs: 200 }),
+    (err) => err instanceof CupsError && /SIGKILL/.test(err.message),
+  );
+  assert.ok(Date.now() - started < 5000);
+});
+
 test('runCommand rejects with spawn error when binary is missing', async () => {
   await assert.rejects(runCommand('h:631', 'definitely-not-a-real-binary', []), (err) => {
     assert.ok(err instanceof CupsError);

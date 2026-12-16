@@ -37,6 +37,14 @@ test('loadTracked drops malformed items and keeps valid ones', () => {
   assert.deepEqual(loadTracked(fakeStorage(raw)), [job(1), job(4)]);
 });
 
+test('loadTracked keeps only the newest MAX_TRACKED jobs', () => {
+  const many = Array.from({ length: MAX_TRACKED + 5 }, (_, i) => job(i));
+  const loaded = loadTracked(fakeStorage(JSON.stringify(many)));
+  assert.equal(loaded.length, MAX_TRACKED);
+  assert.deepEqual(loaded[0], job(5));
+  assert.deepEqual(loaded.at(-1), job(MAX_TRACKED + 4));
+});
+
 test('loadTracked survives a throwing storage', () => {
   const storage = {
     getItem: () => {

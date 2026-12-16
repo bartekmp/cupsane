@@ -28,7 +28,10 @@ export function loadTracked(storage) {
   if (!Array.isArray(parsed)) {
     return [];
   }
-  return parsed.filter(isTracked).map(({ jobId, name, pageCount }) => ({ jobId, name, pageCount }));
+  return parsed
+    .filter(isTracked)
+    .map(({ jobId, name, pageCount }) => ({ jobId, name, pageCount }))
+    .slice(-MAX_TRACKED);
 }
 
 // Keeps the newest MAX_TRACKED so the stored value stays small.

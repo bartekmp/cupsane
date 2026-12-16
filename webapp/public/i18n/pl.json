@@ -292,6 +292,7 @@
   "printer.add.model": "Wykryto:",
   "printer.add.name": "Nazwa",
   "printer.add.nameHint": "Litery, cyfry oraz . _ @ -",
+  "printer.add.nameTaken": "Drukarka o tej nazwie już istnieje.",
   "printer.add.submit": "Dodaj",
   "printer.add.done": "Dodano drukarkę",
   "printer.remove": "Usuń drukarkę",

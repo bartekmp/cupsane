@@ -5,6 +5,7 @@ import { t, has } from './i18n.js';
 import * as api from './api.js';
 
 const UNREACHABLE_PREFIX = 'Cannot reach a printer';
+const NAME_TAKEN_PREFIX = 'printer exists:';
 
 let errorText;
 let onChange;
@@ -17,6 +18,9 @@ const $ = (id) => document.getElementById(id);
 function wizardErrorText(err) {
   if (err.code === 'cups_error' && err.message.startsWith(UNREACHABLE_PREFIX)) {
     return t('printer.add.unreachable');
+  }
+  if (err.code === 'invalid_request' && err.message.startsWith(NAME_TAKEN_PREFIX)) {
+    return t('printer.add.nameTaken');
   }
   return has(`error.${err.code}`) ? errorText(err) : err.message;
 }

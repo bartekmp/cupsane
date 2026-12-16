@@ -292,6 +292,7 @@
   "printer.add.model": "Detected:",
   "printer.add.name": "Name",
   "printer.add.nameHint": "Letters, digits and . _ @ -",
+  "printer.add.nameTaken": "A printer with this name already exists.",
   "printer.add.submit": "Add",
   "printer.add.done": "Printer added",
   "printer.remove": "Remove printer",

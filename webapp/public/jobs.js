@@ -3,7 +3,9 @@
 
 import { t } from './i18n.js';
 import * as api from './api.js';
-import { loadTracked, saveTracked, trackJobs, dismissJob, describeJob, activeCount } from './job-tracker.js';
+import {
+  loadTracked, saveTracked, trackJobs, dismissJob, describeJob, activeCount, pendingStatuses,
+} from './job-tracker.js';
 
 const POLL_MS = 2000;
 
@@ -65,9 +67,10 @@ function renderCard(item) {
 
 function renderBadge() {
   const count = activeCount(tracked, statuses);
-  const badge = $('jobs-badge');
-  badge.textContent = String(count);
-  badge.hidden = count === 0;
+  for (const badge of document.querySelectorAll('.jobs-badge')) {
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  }
 }
 
 export function renderJobs() {
@@ -110,6 +113,8 @@ function dismiss(jobId) {
 
 export function trackPrintedJobs(jobs) {
   tracked = trackJobs(tracked, jobs);
+  // Until CUPS answers, new jobs show as queued rather than as finished.
+  statuses = { ...pendingStatuses(tracked), ...statuses };
   saveTracked(localStorage, tracked);
   renderJobs();
   startPolling();
@@ -117,6 +122,7 @@ export function trackPrintedJobs(jobs) {
 
 export function initJobs() {
   tracked = loadTracked(localStorage);
+  statuses = pendingStatuses(tracked);
   $('jobs-list').addEventListener('click', (event) => {
     const button = event.target.closest('.job-dismiss');
     if (button) {

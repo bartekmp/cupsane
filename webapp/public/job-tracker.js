@@ -66,6 +66,15 @@ export function describeJob(tracked, status) {
   };
 }
 
+// Stand-in statuses used before the first answer: a missing status would read as "done".
+export function pendingStatuses(list) {
+  const pending = {};
+  for (const item of list) {
+    pending[item.jobId] = { state: 'queued', message: '', pagesDone: null };
+  }
+  return pending;
+}
+
 export function activeCount(list, statuses) {
   return list.filter((item) => describeJob(item, statuses[item.jobId]).active).length;
 }

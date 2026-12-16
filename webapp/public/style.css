@@ -860,7 +860,8 @@
 /* ---------- print jobs strip ---------- */
 
 .jobs-strip {
-  margin-block-end: 1rem;
+  grid-column: 1 / -1;
+  padding: 1rem;
 }
 
 .jobs-strip > h2 {
@@ -869,7 +870,7 @@
 }
 
 /* The count sits after the label instead of covering it. */
-.view-switch .badge {
+.top-bar .badge {
   position: static;
   margin-inline-start: 0.25rem;
 }

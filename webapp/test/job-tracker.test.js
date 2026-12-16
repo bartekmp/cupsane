@@ -9,6 +9,7 @@ import {
   dismissJob,
   describeJob,
   activeCount,
+  pendingStatuses,
 } from '../public/job-tracker.js';
 
 function fakeStorage(initial) {
@@ -106,5 +107,12 @@ test('activeCount counts only queued and printing jobs', () => {
     4: { state: 'archived', message: '', pagesDone: null },
     // 5 is missing: CUPS forgot it, so it counts as done
   };
+  assert.equal(activeCount(list, statuses), 2);
+});
+
+test('pendingStatuses makes every tracked job queued, so none reads as done', () => {
+  const list = [job(1), job(2)];
+  const statuses = pendingStatuses(list);
+  assert.equal(describeJob(list[0], statuses[1]).state, 'queued');
   assert.equal(activeCount(list, statuses), 2);
 });

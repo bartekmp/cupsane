@@ -385,6 +385,12 @@ test('probePrinter returns uri, model and suggested name from the first path', a
   });
 });
 
+test('probePrinter bounds each ipptool run with a kill timeout', async () => {
+  const run = fakeRun({ [probeKey('ipp://h/ipp/print')]: PROBE_OUTPUT });
+  await createCups({ server: 'h:631', run }).probePrinter('h');
+  assert.equal(run.calls[0].opts.timeoutMs, 8000);
+});
+
 test('probePrinter falls back to /ipp/ and keeps the port', async () => {
   const run = fakeRun({
     [probeKey('ipp://p.lan:632/ipp/print')]: new CupsError('no route'),

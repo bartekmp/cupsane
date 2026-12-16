@@ -29,6 +29,8 @@ const ADDRESS_PATTERN = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const IPP_URI_PATTERN = /^ipp:\/\/([^/]+)\/ipp\/(print)?$/;
 const IPP_PATHS = ['/ipp/print', '/ipp/'];
 const PROBE_TIMEOUT_SECONDS = '5';
+// ipptool -T does not bound the TCP connect (~30 s), so kill it ourselves.
+const PROBE_KILL_MS = 8000;
 const MAX_SUGGESTED_NAME_LENGTH = 40;
 
 // IPP job-state (name or enum number) -> state shown in the History.
@@ -67,12 +69,12 @@ export class InvalidInputError extends Error {
 
 // Runs a CUPS CLI tool against `server`. Resolves { stdout, stderr };
 // rejects with CupsError(stderr) on non-zero exit, spawn failure or timeout.
-export function runCommand(server, cmd, args, { input } = {}) {
+export function runCommand(server, cmd, args, { input, timeoutMs = RUN_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       // C locale keeps CLI output in English, which the parsers below rely on.
       env: { ...process.env, CUPS_SERVER: server, LANG: 'C', LC_ALL: 'C' },
-      timeout: RUN_TIMEOUT_MS,
+      timeout: timeoutMs,
     });
 
     let stdout = '';
@@ -236,6 +238,7 @@ export function createCups({ server, run }) {
         const { stdout } = await runTool(
           'ipptool',
           ['-T', PROBE_TIMEOUT_SECONDS, '-c', uri, GET_PRINTER_TEST_FILE],
+          { timeoutMs: PROBE_KILL_MS },
         );
         const model = parseProbedModel(stdout);
         return { uri, model, suggestedName: suggestPrinterName(model) };

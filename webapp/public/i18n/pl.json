@@ -62,7 +62,6 @@
   "preview.empty": "Zaznacz co najmniej jeden plik, aby zobaczyć podgląd.",
   "print.button": "Drukuj",
   "print.sending": "Drukowanie…",
-  "print.done": "Wydrukowano — przeniesiono do historii",
   "snackbar.close": "Zamknij",
   "error.unsupported_type": "Nieobsługiwany typ pliku.",
   "error.conversion_failed": "Nie udało się przekonwertować pliku do PDF.",

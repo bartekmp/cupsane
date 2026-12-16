@@ -62,7 +62,6 @@
   "preview.empty": "Select at least one file to see the preview.",
   "print.button": "Print",
   "print.sending": "Printing…",
-  "print.done": "Printed — moved to History",
   "snackbar.close": "Close",
   "error.unsupported_type": "Unsupported file type.",
   "error.conversion_failed": "Could not convert the file to PDF.",

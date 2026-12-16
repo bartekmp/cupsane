@@ -274,5 +274,12 @@
   "scans.viewer.zoomFit": "Fit width",
   "scans.viewer.rotateLeft": "Rotate left",
   "scans.viewer.rotateRight": "Rotate right",
-  "scans.viewer.close": "Close"
+  "scans.viewer.close": "Close",
+  "jobs.title": "Print jobs",
+  "jobs.queued": "Queued",
+  "jobs.printing": "Printing",
+  "jobs.done": "Printed",
+  "jobs.failed": "Failed",
+  "jobs.canceled": "Canceled",
+  "jobs.dismiss": "Dismiss"
 }

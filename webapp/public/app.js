@@ -3,6 +3,7 @@ import * as api from './api.js';
 import { renderPdf } from './preview.js';
 import { confirmAction } from './confirm.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
+import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
 import {
   initScan, showScanView, hideScanView, showScansView, hideScansView, refreshScanLanguage,
 } from './scan/scan-app.js';
@@ -669,11 +670,10 @@ async function print() {
     if (hasInvalidRange() || !hasSelectedFiles()) {
       return;
     }
-    const { historyError } = await api.print(buildJob());
+    const { jobs, historyError } = await api.print(buildJob());
+    trackPrintedJobs(jobs);
     if (historyError) {
       showSnackbar(t('print.historyError'), { error: true });
-    } else {
-      showSnackbar(t('print.done'));
     }
   } catch (err) {
     showError(err);
@@ -808,6 +808,7 @@ async function toggleLang() {
   if (isModuleOn('print')) {
     renderFiles();
     renderOptions();
+    renderJobs();
     if (currentView === 'history') {
       showHistory();
     }
@@ -891,6 +892,7 @@ async function init() {
   }
 
   initHistory({ showError, showSnackbar });
+  initJobs();
   state.merge = saved.merge;
   $('merge').checked = saved.merge;
   updateImagesPerSheetHelp();

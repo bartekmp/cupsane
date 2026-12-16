@@ -14,7 +14,7 @@
       <i id="app-icon">print</i>
       <h1 class="max" id="app-title" data-i18n="app.title"></h1>
       <nav class="group connected view-switch" id="view-switch">
-        <button class="active" data-view="print"><i>print</i><span data-i18n="view.print"></span></button>
+        <button class="active" data-view="print"><i>print</i><span data-i18n="view.print"></span><span class="badge" id="jobs-badge" hidden></span></button>
         <button data-view="history"><i>history</i><span data-i18n="view.history"></span></button>
         <button data-view="scan" hidden><i>scanner</i><span data-i18n="view.scan"></span></button>
         <button data-view="scans" hidden><i>photo_library</i><span data-i18n="view.scans"></span></button>
@@ -123,6 +123,10 @@
     </article>
 
     <article class="panel round no-margin" data-panel="preview">
+      <section class="jobs-strip" id="jobs-strip" hidden>
+        <h2 data-i18n="jobs.title"></h2>
+        <div id="jobs-list"></div>
+      </section>
       <h2 data-i18n="preview.title"></h2>
       <progress id="preview-progress" hidden></progress>
       <p id="preview-empty" class="preview-empty" data-i18n="preview.empty"></p>

@@ -79,6 +79,27 @@ const renamePrinterSchema = {
   },
 };
 
+const probePrinterSchema = {
+  body: {
+    type: 'object',
+    required: ['address'],
+    properties: {
+      address: { type: 'string', maxLength: 253 },
+    },
+  },
+};
+
+const addPrinterSchema = {
+  body: {
+    type: 'object',
+    required: ['name', 'uri'],
+    properties: {
+      name: { type: 'string', maxLength: 127 },
+      uri: { type: 'string', maxLength: 512 },
+    },
+  },
+};
+
 const orderSchema = {
   body: {
     type: 'object',
@@ -359,6 +380,23 @@ export function registerRoutes(app, config, {
   });
 
   app.get('/api/printers', async () => cups.listPrinters());
+
+  app.get('/api/printers/usb', async () => cups.listUsbPrinters());
+
+  app.post('/api/printers/probe', { schema: probePrinterSchema }, async (request) => {
+    return cups.probePrinter(request.body.address);
+  });
+
+  app.post('/api/printers', { schema: addPrinterSchema }, async (request, reply) => {
+    const { name, uri } = request.body;
+    await cups.addPrinter(name, uri);
+    return reply.code(201).send({ name });
+  });
+
+  app.delete('/api/printers/:name', async (request, reply) => {
+    await cups.removePrinter(request.params.name);
+    return reply.code(204).send();
+  });
 
   app.patch('/api/printers/:name', { schema: renamePrinterSchema }, async (request, reply) => {
     await cups.renamePrinter(request.params.name, request.body.label);

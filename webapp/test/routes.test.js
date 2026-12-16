@@ -31,6 +31,20 @@ function fakeCups() {
     async renamePrinter(name, label) {
       calls.push({ name, label });
     },
+    async probePrinter(address) {
+      calls.push({ probe: address });
+      return { uri: 'ipp://10.0.0.5/ipp/print', model: 'Laser X', suggestedName: 'Laser_X' };
+    },
+    async addPrinter(name, uri) {
+      calls.push({ add: name, uri });
+    },
+    async removePrinter(name) {
+      calls.push({ remove: name });
+      if (name !== 'office') throw new InvalidInputError('unknown printer');
+    },
+    async listUsbPrinters() {
+      return [{ uri: 'usb://HP/LaserJet', label: 'HP LaserJet' }];
+    },
     async printPdf(name, pdf, options, copies) {
       calls.push({ name, pdf, options, copies });
       return { jobId: `${name}-${calls.length}` };
@@ -256,6 +270,109 @@ test('PATCH printer without a label is rejected', async () => {
   assert.equal(res.statusCode, 400);
   assert.equal(res.json().code, 'invalid_request');
   assert.equal(cups.calls.length, 0);
+});
+
+test('POST printers/probe returns probe result', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: '10.0.0.5' } });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { uri: 'ipp://10.0.0.5/ipp/print', model: 'Laser X', suggestedName: 'Laser_X' });
+  assert.deepEqual(cups.calls, [{ probe: '10.0.0.5' }]);
+});
+
+test('POST printers/probe without address is rejected', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: {} });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  assert.equal(cups.calls.length, 0);
+});
+
+test('POST printers/probe maps InvalidInputError to 400 and CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  cups.probePrinter = async () => { throw new InvalidInputError('bad address'); };
+  let res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: 'x' } });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  cups.probePrinter = async () => { throw new CupsError('unreachable'); };
+  res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: 'x' } });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
+test('POST printers adds a printer and returns 201 with its name', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({
+    method: 'POST', url: '/api/printers', payload: { name: 'Laser_X', uri: 'ipp://10.0.0.5/ipp/print' },
+  });
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual(res.json(), { name: 'Laser_X' });
+  assert.deepEqual(cups.calls, [{ add: 'Laser_X', uri: 'ipp://10.0.0.5/ipp/print' }]);
+});
+
+test('POST printers with missing fields is rejected', async () => {
+  const { app, cups } = await setup();
+  for (const payload of [{}, { name: 'a' }, { uri: 'ipp://x' }, { name: { a: 1 }, uri: 'ipp://x' }]) {
+    const res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().code, 'invalid_request');
+  }
+  assert.equal(cups.calls.length, 0);
+});
+
+test('POST printers maps InvalidInputError to 400 and CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  const payload = { name: 'a', uri: 'ipp://x' };
+  cups.addPrinter = async () => { throw new InvalidInputError('bad uri'); };
+  let res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  cups.addPrinter = async () => { throw new CupsError('lpadmin failed'); };
+  res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
+test('DELETE printer removes it', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/office' });
+  assert.equal(res.statusCode, 204);
+  assert.deepEqual(cups.calls, [{ remove: 'office' }]);
+});
+
+test('DELETE unknown printer surfaces InvalidInputError as 400', async () => {
+  const { app } = await setup();
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/ghost' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+});
+
+test('DELETE printer maps CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  cups.removePrinter = async () => { throw new CupsError('lpadmin failed'); };
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/office' });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
+test('GET printers/usb lists USB printers and is not treated as a printer name', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject('/api/printers/usb');
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), [{ uri: 'usb://HP/LaserJet', label: 'HP LaserJet' }]);
+  assert.equal(cups.calls.length, 0);
+});
+
+test('GET printers/usb maps CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  cups.listUsbPrinters = async () => { throw new CupsError('lpinfo failed'); };
+  const res = await app.inject('/api/printers/usb');
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
 });
 
 test('preview merges selected files with their page ranges', async () => {

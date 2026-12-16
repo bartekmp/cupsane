@@ -76,6 +76,22 @@ export function renamePrinter(name, label) {
   return request('PATCH', `/api/printers/${encodeURIComponent(name)}`, { json: { label } });
 }
 
+export function probePrinter(address) {
+  return request('POST', '/api/printers/probe', { json: { address } });
+}
+
+export function addPrinter(name, uri) {
+  return request('POST', '/api/printers', { json: { name, uri } });
+}
+
+export function removePrinter(name) {
+  return request('DELETE', `/api/printers/${encodeURIComponent(name)}`);
+}
+
+export function listUsbPrinters() {
+  return request('GET', '/api/printers/usb');
+}
+
 export function getPrinterOptions(name) {
   return request('GET', `/api/printers/${encodeURIComponent(name)}/options`);
 }

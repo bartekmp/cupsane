@@ -451,17 +451,6 @@ test('addPrinter creates a driverless queue after checking the name is free', as
   assert.deepEqual(run.calls.map((call) => call.cmd), ['lpstat', 'lpstat', 'lpadmin']);
 });
 
-test('addPrinter accepts a listed usb uri', async () => {
-  const run = fakeRun({
-    ...SCHEDULER,
-    'lpstat -e': 'Office\n',
-    'lpinfo -v': 'direct usb://HP/Deskjet%203510?serial=1\n',
-    'lpadmin -p Hp -E -v usb://HP/Deskjet%203510?serial=1 -m everywhere': '',
-  });
-  const cups = createCups({ server: 'h:631', run });
-  await cups.addPrinter('Hp', 'usb://HP/Deskjet%203510?serial=1');
-});
-
 test('addPrinter rejects an existing name and a bad name', async () => {
   const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Brother\n' });
   const cups = createCups({ server: 'h:631', run });
@@ -473,11 +462,10 @@ test('addPrinter rejects an existing name and a bad name', async () => {
   assert.ok(run.calls.every((call) => call.cmd !== 'lpadmin'));
 });
 
-test('addPrinter rejects other uris and unlisted usb uris', async () => {
+test('addPrinter rejects other uris', async () => {
   const run = fakeRun({
     ...SCHEDULER,
     'lpstat -e': '',
-    'lpinfo -v': 'direct usb://HP/Deskjet%203510\n',
   });
   const cups = createCups({ server: 'h:631', run });
   for (const uri of [
@@ -485,7 +473,6 @@ test('addPrinter rejects other uris and unlisted usb uris', async () => {
     'http://h/ipp/print',
     'ipp://h/other',
     'ipp://h;x/ipp/print',
-    'usb://Evil/Printer',
     undefined,
   ]) {
     await assert.rejects(cups.addPrinter('Pr', uri), InvalidInputError);
@@ -507,20 +494,4 @@ test('removePrinter rejects an unknown printer', async () => {
     cups.removePrinter('Gone'),
     (err) => err instanceof InvalidInputError && err.message === 'unknown printer: Gone',
   );
-});
-
-test('listUsbPrinters parses direct usb lines only', async () => {
-  const run = fakeRun({
-    'lpinfo -v': [
-      'network ipp',
-      'direct usb://HP/Deskjet%203510?serial=ABC',
-      'direct hp',
-      'network socket',
-      '',
-    ].join('\n'),
-  });
-  const cups = createCups({ server: 'h:631', run });
-  assert.deepEqual(await cups.listUsbPrinters(), [
-    { uri: 'usb://HP/Deskjet%203510?serial=ABC', label: 'HP/Deskjet 3510' },
-  ]);
 });

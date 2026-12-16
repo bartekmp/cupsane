@@ -289,7 +289,6 @@
   "printer.add.find": "Find",
   "printer.add.busy": "Looking for the printer...",
   "printer.add.unreachable": "Cannot reach a printer at this address.",
-  "printer.add.usb": "USB printers",
   "printer.add.model": "Detected:",
   "printer.add.name": "Name",
   "printer.add.nameHint": "Letters, digits and . _ @ -",

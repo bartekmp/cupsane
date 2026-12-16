@@ -381,8 +381,6 @@ export function registerRoutes(app, config, {
 
   app.get('/api/printers', async () => cups.listPrinters());
 
-  app.get('/api/printers/usb', async () => cups.listUsbPrinters());
-
   app.post('/api/printers/probe', { schema: probePrinterSchema }, async (request) => {
     return cups.probePrinter(request.body.address);
   });

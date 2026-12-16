@@ -42,9 +42,6 @@ function fakeCups() {
       calls.push({ remove: name });
       if (name !== 'office') throw new InvalidInputError('unknown printer');
     },
-    async listUsbPrinters() {
-      return [{ uri: 'usb://HP/LaserJet', label: 'HP LaserJet' }];
-    },
     async printPdf(name, pdf, options, copies) {
       calls.push({ name, pdf, options, copies });
       return { jobId: `${name}-${calls.length}` };
@@ -354,23 +351,6 @@ test('DELETE printer maps CupsError to 502', async () => {
   const { app } = await setup({ cups });
   cups.removePrinter = async () => { throw new CupsError('lpadmin failed'); };
   const res = await app.inject({ method: 'DELETE', url: '/api/printers/office' });
-  assert.equal(res.statusCode, 502);
-  assert.equal(res.json().code, 'cups_error');
-});
-
-test('GET printers/usb lists USB printers and is not treated as a printer name', async () => {
-  const { app, cups } = await setup();
-  const res = await app.inject('/api/printers/usb');
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), [{ uri: 'usb://HP/LaserJet', label: 'HP LaserJet' }]);
-  assert.equal(cups.calls.length, 0);
-});
-
-test('GET printers/usb maps CupsError to 502', async () => {
-  const cups = fakeCups();
-  const { app } = await setup({ cups });
-  cups.listUsbPrinters = async () => { throw new CupsError('lpinfo failed'); };
-  const res = await app.inject('/api/printers/usb');
   assert.equal(res.statusCode, 502);
   assert.equal(res.json().code, 'cups_error');
 });

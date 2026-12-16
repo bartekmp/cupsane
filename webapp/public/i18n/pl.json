@@ -289,7 +289,6 @@
   "printer.add.find": "Szukaj",
   "printer.add.busy": "Szukanie drukarki...",
   "printer.add.unreachable": "Nie można połączyć się z drukarką pod tym adresem.",
-  "printer.add.usb": "Drukarki USB",
   "printer.add.model": "Wykryto:",
   "printer.add.name": "Nazwa",
   "printer.add.nameHint": "Litery, cyfry oraz . _ @ -",

@@ -255,18 +255,11 @@ export function createCups({ server, run }) {
   // lpadmin -p overwrites an existing queue, so the name must be free.
   async function addPrinter(name, uri) {
     assertPrinterName(name);
-    const isIpp = isIppUri(uri);
-    if (!isIpp && !isUsbUri(uri)) {
+    if (!isIppUri(uri)) {
       throw new InvalidInputError('invalid printer uri');
     }
     if (await printerExists(name)) {
       throw new InvalidInputError(`printer exists: ${name}`);
-    }
-    if (!isIpp) {
-      const usbPrinters = await listUsbPrinters();
-      if (!usbPrinters.some((printer) => printer.uri === uri)) {
-        throw new InvalidInputError('invalid printer uri');
-      }
     }
     await runTool('lpadmin', ['-p', name, '-E', '-v', uri, '-m', 'everywhere']);
   }
@@ -279,14 +272,6 @@ export function createCups({ server, run }) {
     await runTool('lpadmin', ['-x', name]);
   }
 
-  async function listUsbPrinters() {
-    const { stdout } = await runTool('lpinfo', ['-v']);
-    return splitLines(stdout)
-      .filter((line) => line.startsWith('direct usb://'))
-      .map((line) => line.slice('direct '.length))
-      .map((uri) => ({ uri, label: decodeURIComponent(uri.slice('usb://'.length).split('?')[0]) }));
-  }
-
   return {
     listPrinters,
     printerExists,
@@ -297,7 +282,6 @@ export function createCups({ server, run }) {
     probePrinter,
     addPrinter,
     removePrinter,
-    listUsbPrinters,
   };
 }
 
@@ -371,10 +355,6 @@ function parseCsvLine(line) {
 function isIppUri(uri) {
   const match = typeof uri === 'string' ? uri.match(IPP_URI_PATTERN) : null;
   return Boolean(match) && ADDRESS_PATTERN.test(match[1]);
-}
-
-function isUsbUri(uri) {
-  return typeof uri === 'string' && uri.startsWith('usb://');
 }
 
 // First data row of get-printer.test CSV output: model, then queue name.

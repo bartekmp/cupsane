@@ -84,7 +84,7 @@ On k8s, uncomment the `privileged` + `usb-bus` blocks in `k8s/print.yaml`.
 
 Printing moves files from the queue to History, where they can be printed again.
 
-- Printers can be added (by IP/hostname or USB) and removed from the UI.
+- Network (IPP) printers can be added by IP/hostname and removed from the UI.
 - The Print view shows a job progress strip.
 
 ## Scanning

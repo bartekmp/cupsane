@@ -88,10 +88,6 @@ export function removePrinter(name) {
   return request('DELETE', `/api/printers/${encodeURIComponent(name)}`);
 }
 
-export function listUsbPrinters() {
-  return request('GET', '/api/printers/usb');
-}
-
 export function getPrinterOptions(name) {
   return request('GET', `/api/printers/${encodeURIComponent(name)}/options`);
 }

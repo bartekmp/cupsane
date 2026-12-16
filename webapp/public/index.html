@@ -209,13 +209,26 @@
           <i>scanner</i>
           <span data-i18n="scan.scan"></span>
         </button>
+        <button id="scan-area-reset" class="border" disabled>
+          <i>crop_free</i>
+          <span data-i18n="scan.areaReset"></span>
+        </button>
       </nav>
       <progress id="scan-progress" hidden></progress>
 
       <p id="scan-area-hint" class="scan-hint" data-i18n="scan.areaHint"></p>
       <div id="scan-bed" class="scan-bed">
         <img id="scan-bed-image" alt="" hidden>
-        <div id="scan-area-rect" class="scan-rect" hidden></div>
+        <div id="scan-area-rect" class="scan-rect" hidden>
+          <span class="scan-handle" data-handle="nw"></span>
+          <span class="scan-handle" data-handle="n"></span>
+          <span class="scan-handle" data-handle="ne"></span>
+          <span class="scan-handle" data-handle="e"></span>
+          <span class="scan-handle" data-handle="se"></span>
+          <span class="scan-handle" data-handle="s"></span>
+          <span class="scan-handle" data-handle="sw"></span>
+          <span class="scan-handle" data-handle="w"></span>
+        </div>
       </div>
 
       <div id="scan-area-fields" class="scan-area-fields">

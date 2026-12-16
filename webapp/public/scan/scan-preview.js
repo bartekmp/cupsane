@@ -4,8 +4,8 @@
 import { t } from '../i18n.js';
 import * as api from '../api.js';
 import { mmRectToFractions, fractionsToMmRect } from './geometry.js';
-import { bindRectDrawing, placeRect } from './draw-rect.js';
-import { customArea, scanRequestSettings } from './scan-settings.js';
+import { bindRectEditing, placeRect } from './draw-rect.js';
+import { customArea, presetArea, scanRequestSettings } from './scan-settings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,6 +38,9 @@ function renderArea() {
   const area = deps.state.settings.area;
   placeRect($('scan-area-rect'), mmRectToFractions(area, bedMm()));
   $('scan-area-rect').hidden = false;
+  // Only a custom selection can be dragged by its edges and corners.
+  $('scan-area-rect').classList.toggle('editable', area.preset === 'custom');
+  $('scan-area-reset').disabled = area.preset === 'full';
   for (const [key, id] of Object.entries(AREA_INPUTS)) {
     $(id).value = String(area[key]);
   }
@@ -58,6 +61,11 @@ function setArea(area) {
   deps.state.settings.area = area;
   renderArea();
   deps.onAreaChange();
+}
+
+// Back to the whole glass.
+function resetArea() {
+  setArea(presetArea('full', deps.state.options));
 }
 
 function readAreaInputs() {
@@ -115,8 +123,13 @@ function scan() {
 }
 
 function bindBedDrawing() {
-  bindRectDrawing($('scan-bed'), {
+  bindRectEditing($('scan-bed'), {
     isEnabled: isReady,
+    getRect: () => {
+      const area = isReady() ? deps.state.settings.area : null;
+      return area?.preset === 'custom' ? mmRectToFractions(area, bedMm()) : null;
+    },
+    onDoubleTapOutside: resetArea,
     onDraw: (rect) => placeRect($('scan-area-rect'), rect),
     onDone: (rect) => {
       const area = customArea(fractionsToMmRect(rect, bedMm()), deps.state.options);
@@ -140,6 +153,7 @@ export function initPreview({
   };
   $('scan-preview-button').addEventListener('click', preview);
   $('scan-button').addEventListener('click', scan);
+  $('scan-area-reset').addEventListener('click', resetArea);
   for (const id of Object.values(AREA_INPUTS)) {
     $(id).addEventListener('change', onAreaInput);
   }
@@ -159,6 +173,7 @@ export function renderPreview() {
   }
   const bed = bedMm();
   $('scan-bed').style.aspectRatio = `${bed.width} / ${bed.height}`;
+  $('scan-bed').style.setProperty('--bed-ratio', String(bed.width / bed.height));
   renderArea();
 }
 

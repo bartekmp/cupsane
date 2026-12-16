@@ -818,6 +818,7 @@
 .scan-viewer-body > figure {
   margin: 0 auto 1rem;
   inline-size: calc(100% * var(--zoom));
+  container-type: inline-size;
 }
 
 .scan-viewer-body canvas,
@@ -828,6 +829,19 @@
   background: #fff;
   border-radius: 0;
   box-shadow: var(--elevate1);
+}
+
+/* Quarter turns: a turned page is as wide as the page box was tall, so it is sized
+   by its ratio and given margins that make up for the turn not changing the layout. */
+.scan-viewer-body canvas,
+.scan-viewer-body img {
+  transform: rotate(var(--rot, 0deg));
+}
+
+.scan-viewer-body[data-turned] canvas,
+.scan-viewer-body[data-turned] img {
+  inline-size: calc(100cqw * var(--ratio, 1));
+  margin: calc((var(--ratio, 1) - 1) * 50cqw) calc((1 - var(--ratio, 1)) * 50cqw);
 }
 
 .scan-viewer-body figcaption {

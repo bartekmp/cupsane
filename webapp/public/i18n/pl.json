@@ -272,5 +272,7 @@
   "scans.viewer.zoomIn": "Powiększ",
   "scans.viewer.zoomOut": "Pomniejsz",
   "scans.viewer.zoomFit": "Dopasuj do szerokości",
+  "scans.viewer.rotateLeft": "Obróć w lewo",
+  "scans.viewer.rotateRight": "Obróć w prawo",
   "scans.viewer.close": "Zamknij"
 }

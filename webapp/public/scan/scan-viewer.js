@@ -15,6 +15,8 @@ let deps = { showError: () => {} };
 // Bumped on every open and close, so a slow load of an earlier scan is dropped.
 let openCount = 0;
 let zoom = 1;
+// Quarter turns clockwise, view only: the saved file is not changed.
+let turns = 0;
 
 function pageFigures() {
   return [...$('scan-viewer-body').querySelectorAll('figure')];
@@ -55,6 +57,28 @@ function setZoom(value) {
   $('scan-viewer-zoom-in').disabled = zoom >= MAX_ZOOM;
 }
 
+// A page turned a quarter swaps its width and height; --ratio (width / height of the
+// page itself) lets the CSS make room for that.
+function applyRotation() {
+  const body = $('scan-viewer-body');
+  body.style.setProperty('--rot', `${turns * 90}deg`);
+  body.toggleAttribute('data-turned', turns % 2 === 1);
+  for (const figure of pageFigures()) {
+    const media = figure.querySelector('canvas, img');
+    const width = media.naturalWidth || media.width;
+    const height = media.naturalHeight || media.height;
+    if (width && height) {
+      figure.style.setProperty('--ratio', String(width / height));
+    }
+  }
+}
+
+function rotate(direction) {
+  turns = (turns + direction + 4) % 4;
+  applyRotation();
+  renderPageNav();
+}
+
 function showControls({ pages, zoomable }) {
   $('scan-viewer-pages-nav').hidden = !pages;
   $('scan-viewer-zoom-nav').hidden = !zoomable;
@@ -67,6 +91,7 @@ async function showPdf(response, token) {
     return;
   }
   showControls({ pages: pageFigures().length > 1, zoomable: true });
+  applyRotation();
   renderPageNav();
 }
 
@@ -82,6 +107,11 @@ async function showImage(response, token) {
   figure.append(image);
   $('scan-viewer-body').replaceChildren(figure);
   showControls({ pages: false, zoomable: true });
+  // The size of the image is known once it has loaded.
+  await image.decode().catch(() => {});
+  if (token === openCount) {
+    applyRotation();
+  }
 }
 
 async function showText(response, token) {
@@ -111,6 +141,8 @@ export async function openScanViewer(entry) {
   $('scan-viewer-body').scrollTo(0, 0);
   showControls({ pages: false, zoomable: false });
   setZoom(1);
+  turns = 0;
+  applyRotation();
   $('scan-viewer-progress').hidden = false;
   $('scan-viewer').showModal();
 
@@ -151,6 +183,8 @@ export function initScanViewer({ showError }) {
   $('scan-viewer-close').addEventListener('click', () => dialog.close());
   $('scan-viewer-zoom-in').addEventListener('click', () => setZoom(zoom + ZOOM_STEP));
   $('scan-viewer-zoom-out').addEventListener('click', () => setZoom(zoom - ZOOM_STEP));
+  $('scan-viewer-rotate-left').addEventListener('click', () => rotate(-1));
+  $('scan-viewer-rotate-right').addEventListener('click', () => rotate(1));
   $('scan-viewer-zoom-fit').addEventListener('click', () => setZoom(1));
   $('scan-viewer-prev').addEventListener('click', () => goToPage(currentPageIndex() - 1));
   $('scan-viewer-next').addEventListener('click', () => goToPage(currentPageIndex() + 1));

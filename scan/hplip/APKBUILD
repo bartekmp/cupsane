@@ -28,6 +28,7 @@ subpackages="
 	sane-backend-hpaio:sane
 	"
 source="https://downloads.sourceforge.net/hplip/hplip-$pkgver.tar.gz
+	fix-ledm-http-read-double-count.patch
 	fix-memmove.patch
 	disable_upgrade.patch
 	more-imageprocessor-removes.patch
@@ -104,6 +105,7 @@ sane() {
 
 sha512sums="
 037779209c5dced850cbdc6ba592322034d947adadbb8f63ee274bc0e4ddc311bea2c0a07f8bc9abc99d4ee0a742f17def9e7d3ad34a75b989dfc2f17c43c6aa  hplip-3.26.10.tar.gz
+4365d3fe2a3fff55ea7a5bdda934ff46b582131b1c9d92cbea45ba9847b77bc953faa1078d42bdd0ac38ed5947ae341bdc850a5c12f9394e32818ac70f99a2c9  fix-ledm-http-read-double-count.patch
 7d247b219595a8be4a9d709f14a9034eee1cef467981ffc29d18ee3c00bee125640b1149d7e57e3332242efd978d7cb3f8f25f21d41fb39e38f9520626cfe1ff  fix-memmove.patch
 ac436b54aecc0c2a7fc0eb5ae8e28d483c1efd5bd9385b0a1480fb78b8ccdd28ef85db86a980aec5ca093e9095d5714f93df095bf606e9a9c919f07c64e29697  disable_upgrade.patch
 43d113967981a65c88458761d540e598104be4c4f6772882246a703388697e69de802efd13162790db569e1873ebd30a518e23daa9b85201bef20ed4cfc86748  more-imageprocessor-removes.patch

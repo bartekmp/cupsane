@@ -8,9 +8,7 @@ RUN apk add --no-cache alpine-sdk sudo && \
 USER builder
 WORKDIR /home/builder/hplip
 COPY --chown=builder hplip/ ./
-RUN sed -i 's/^\tfix-memmove.patch/\tfix-ledm-http-read-double-count.patch\n\tfix-memmove.patch/' APKBUILD && \
-    abuild-keygen -a -n -i -q && \
-    abuild checksum && \
+RUN abuild-keygen -a -n -i -q && \
     abuild -r
 
 FROM alpine:edge

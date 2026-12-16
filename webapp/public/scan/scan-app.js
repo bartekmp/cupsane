@@ -285,6 +285,7 @@ export function initScan({
 // Re-renders text not covered by data-i18n after a language switch.
 export function refreshScanLanguage() {
   renderAreaSize();
+  renderPreview();
   refreshPagesLanguage();
   refreshScansLanguage();
 }

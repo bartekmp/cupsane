@@ -102,10 +102,6 @@ kubectl apply -f k8s/print.yaml -f k8s/webapp.yaml   # and/or k8s/scan.yaml
 
 For history on a NAS, swap the `history` hostPath for the commented `nfs` volume in `k8s/webapp.yaml`. On k8s, requester hostnames usually show as IPs: cluster DNS doesn't reach Tailscale MagicDNS.
 
-## Upgrading from v1
-
-v1 (single `bartekmp/cupsane` image with scanservjs) lives on the `v1` branch. v2 splits it into `cupsane-print`, `cupsane-scan` and `cupsane-webapp`; scanning moved from scanservjs (port 8081) into the webapp (8633). Update your compose/k8s files from this repo.
-
 ## Caveats
 
 - A USB all-in-one used for both printing (USB override) and scanning may hit "Device busy". Untested. Scan-only use is fine: CUPS only opens the device when a USB queue prints.
@@ -114,13 +110,18 @@ v1 (single `bartekmp/cupsane` image with scanservjs) lives on the `v1` branch. v
 - webapp upload accepts cross-site form posts (no auth or CSRF protection): any web page opened in a LAN browser can upload files to it. Another reason to keep it LAN only.
 - CUPS (incl. `/admin`) allows access from anywhere. Restrict it in `print/cupsd.conf` if your LAN isn't trusted.
 
-## Migrating from `bartekmp/cupsane`
+## Deprecating v1
 
-The monolithic `bartekmp/cupsane` image is no longer built.
+v1 (the single `bartekmp/cupsane` image with CUPS, saned and scanservjs) is deprecated: it is no longer built, updated or supported. Its code stays on the [`v1` branch](../../tree/v1) and the old images stay on Docker Hub and GHCR as they are. Use v2: `cupsane-print`, `cupsane-scan` and `cupsane-webapp`.
+
+## Migrating from v1
+
+The monolithic `cupsane:v1` image is no longer built.
 
 1. Stop the old `cupsd` compose service / `cupsane` Deployment.
-2. Compose: use the new `docker-compose.yml` with `--profile print --profile scan`. `./storage/cups-*` paths are unchanged.
-3. k8s: `kubectl delete deployment,service cupsane`, then apply `k8s/print.yaml` and `k8s/scan.yaml` (same `/opt/cupsd-data` paths).
+2. Compose: use the new `docker-compose.yml` with `--profile print --profile scan --profile webapp`. `./storage/cups-*` paths are unchanged.
+3. k8s: `kubectl delete deployment,service cupsane`, then apply `k8s/print.yaml`, `k8s/scan.yaml` and `k8s/webapp.yaml` (same `/opt/cupsd-data` paths).
+4. Scanning moved from scanservjs (port 8081) into the webapp (port 8633).
 
 ## License
 

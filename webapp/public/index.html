@@ -54,6 +54,9 @@
       <p id="no-printers" class="no-printers" hidden>
         <i>print_disabled</i>
         <span data-i18n="settings.noPrinters"></span>
+        <button type="button" class="border small-round" data-add-printer>
+          <i>add</i><span data-i18n="printer.add"></span>
+        </button>
       </p>
       <div class="printer-row" id="printer-field">
         <div class="field label suffix border">
@@ -61,7 +64,9 @@
           <label data-i18n="settings.printer"></label>
           <i>arrow_drop_down</i>
         </div>
-        <button id="rename-button" class="transparent circle" data-i18n-title="rename.open"><i>edit</i></button>
+        <button id="rename-button" class="transparent circle small" data-i18n-title="rename.open"><i>edit</i></button>
+        <button id="remove-button" class="transparent circle small" data-i18n-title="printer.remove"><i>delete</i></button>
+        <button type="button" class="transparent circle small" data-add-printer data-i18n-title="printer.add"><i>add</i></button>
       </div>
 
       <div class="field label border">
@@ -397,6 +402,39 @@
       <nav class="right-align">
         <button type="button" class="border" id="rename-cancel" data-i18n="rename.cancel"></button>
         <button type="submit" data-i18n="rename.save"></button>
+      </nav>
+    </form>
+  </dialog>
+
+  <dialog id="add-printer-dialog" closedby="any">
+    <form id="add-printer-form" onsubmit="return false">
+      <h5 data-i18n="printer.add.title"></h5>
+      <div class="field label border" id="wizard-address-field">
+        <input id="wizard-address" maxlength="253" placeholder=" " autocomplete="off" spellcheck="false">
+        <label data-i18n="printer.add.address"></label>
+        <output class="invalid" id="wizard-address-error" hidden></output>
+        <span class="helper" data-i18n="printer.add.addressHint"></span>
+      </div>
+      <nav>
+        <button type="button" id="wizard-find" data-i18n="printer.add.find"></button>
+        <progress class="circle small" id="wizard-progress" hidden></progress>
+        <span id="wizard-progress-text" data-i18n="printer.add.busy"></span>
+      </nav>
+      <section id="wizard-usb" hidden>
+        <h6 data-i18n="printer.add.usb"></h6>
+        <nav class="wrap" id="wizard-usb-list"></nav>
+      </section>
+      <section id="wizard-selection" hidden>
+        <p><span data-i18n="printer.add.model"></span> <strong id="wizard-model"></strong></p>
+        <div class="field label border">
+          <input id="wizard-name" maxlength="127" placeholder=" " autocomplete="off" spellcheck="false">
+          <label data-i18n="printer.add.name"></label>
+          <span class="helper" data-i18n="printer.add.nameHint"></span>
+        </div>
+      </section>
+      <nav class="right-align">
+        <button type="button" class="border" id="wizard-cancel" data-i18n="rename.cancel"></button>
+        <button type="button" id="wizard-add" disabled data-i18n="printer.add.submit"></button>
       </nav>
     </form>
   </dialog>

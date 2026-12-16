@@ -101,6 +101,7 @@
 
 .no-printers {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
@@ -714,13 +715,16 @@
 
 .printer-row > .field {
   flex: 1;
+  min-inline-size: 0;
 }
 
-#rename-dialog {
+#rename-dialog,
+#add-printer-dialog {
   inline-size: min(28rem, calc(100vw - 2rem));
 }
 
-#rename-dialog::backdrop {
+#rename-dialog::backdrop,
+#add-printer-dialog::backdrop {
   background: rgb(0 0 0 / 0.32);
 }
 
@@ -764,6 +768,7 @@
 
 /* beercss hides every dialog backdrop (and its clicks) unless the dialog is a popover. */
 #confirm-dialog[open]::backdrop,
+#add-printer-dialog[open]::backdrop,
 #scan-rename-dialog[open]::backdrop,
 #scan-viewer[open]::backdrop {
   opacity: 1;

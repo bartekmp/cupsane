@@ -335,6 +335,26 @@
   pointer-events: none;
 }
 
+/* Says on the bed itself that there is no preview, or that it is out of date. */
+.scan-bed-note {
+  position: absolute;
+  inset-inline: 1rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--on-surface);
+  background: var(--surface-container-high);
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+
+.scan-bed > img.stale {
+  opacity: 0.35;
+}
+
 /* Square grips on the corners and edge middles of an editable selection. */
 .scan-handle {
   display: none;

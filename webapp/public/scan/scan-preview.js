@@ -16,6 +16,8 @@ let deps = {
 };
 let busy = false;
 let bedImageUrl = null;
+// The scanner settings the shown preview was made with, to tell when it is out of date.
+let bedImageSettings = null;
 
 function bedMm() {
   return { width: deps.state.options.maxWidthMm, height: deps.state.options.maxHeightMm };
@@ -46,7 +48,28 @@ function renderArea() {
   }
 }
 
+// What the bed says when it has no up-to-date preview image.
+function renderBedNote() {
+  const note = $('scan-bed-note');
+  if (bedImageUrl === null) {
+    note.textContent = t('scan.bed.empty');
+  } else if (bedImageSettings !== previewKey()) {
+    note.textContent = t('scan.bed.stale');
+  } else {
+    note.textContent = '';
+  }
+  note.hidden = note.textContent === '';
+  $('scan-bed-image').classList.toggle('stale', bedImageUrl !== null && !note.hidden);
+}
+
+// A preview shows the glass in one mode and source; other settings do not change it.
+function previewKey() {
+  const { device, settings } = deps.state;
+  return `${device}|${settings.mode}|${settings.source}`;
+}
+
 function clearBedImage() {
+  bedImageSettings = null;
   if (bedImageUrl) {
     URL.revokeObjectURL(bedImageUrl);
     bedImageUrl = null;
@@ -108,8 +131,10 @@ function preview() {
     }
     clearBedImage();
     bedImageUrl = URL.createObjectURL(blob);
+    bedImageSettings = previewKey();
     $('scan-bed-image').src = bedImageUrl;
     $('scan-bed-image').hidden = false;
+    renderBedNote();
   });
 }
 
@@ -171,6 +196,7 @@ export function renderPreview() {
   if (!ready) {
     return;
   }
+  renderBedNote();
   const bed = bedMm();
   $('scan-bed').style.aspectRatio = `${bed.width} / ${bed.height}`;
   $('scan-bed').style.setProperty('--bed-ratio', String(bed.width / bed.height));

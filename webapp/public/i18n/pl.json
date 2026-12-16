@@ -189,6 +189,8 @@
   "scan.scan": "Skanuj",
   "scan.scanned": "Strona zeskanowana.",
   "scan.areaHint": "Przeciągnij po szybie, aby wybrać obszar. Przeciągaj krawędzie, aby go zmienić; kliknij dwukrotnie poza zaznaczeniem, aby zresetować.",
+  "scan.bed.empty": "Brak podglądu. Naciśnij Podgląd, aby zeskanować szybę, a potem przeciągnij, by zaznaczyć obszar.",
+  "scan.bed.stale": "Ustawienia zmieniły się od tego podglądu. Naciśnij Podgląd, aby go odświeżyć.",
   "scan.areaReset": "Resetuj obszar",
   "scan.area.x": "Od lewej (mm)",
   "scan.area.y": "Od góry (mm)",

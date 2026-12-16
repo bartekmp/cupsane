@@ -189,6 +189,8 @@
   "scan.scan": "Scan",
   "scan.scanned": "Page scanned.",
   "scan.areaHint": "Drag on the glass to choose the area. Drag its edges to adjust it; double-click outside to reset.",
+  "scan.bed.empty": "No preview yet. Press Preview to scan the glass, then drag to select the area.",
+  "scan.bed.stale": "The settings changed since this preview. Press Preview to refresh it.",
   "scan.areaReset": "Reset area",
   "scan.area.x": "Left (mm)",
   "scan.area.y": "Top (mm)",

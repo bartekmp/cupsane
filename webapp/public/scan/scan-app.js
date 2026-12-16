@@ -215,10 +215,12 @@ function bindSettings() {
   $('scan-source').addEventListener('change', (event) => {
     state.settings.source = event.target.value;
     remember();
+    renderPreview();
   });
   $('scan-mode').addEventListener('change', (event) => {
     state.settings.mode = event.target.value;
     remember();
+    renderPreview();
   });
   $('scan-resolution').addEventListener('change', (event) => {
     state.settings.resolution = Number(event.target.value);

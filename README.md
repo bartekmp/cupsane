@@ -8,6 +8,8 @@
 
 Self-hosted printing and scanning for the LAN, split into three images. Run only what you need.
 
+> **Disclaimer:** cupsane is meant for private, homelab use only. It has no authentication or hardening for untrusted networks. Do not expose it to the internet.
+
 ## Components
 
 | Component | Image | Ports (compose / k8s hostPort) | What it does |
@@ -104,11 +106,7 @@ For history on a NAS, swap the `history` hostPath for the commented `nfs` volume
 
 ## Caveats
 
-- A USB all-in-one used for both printing (USB override) and scanning may hit "Device busy". Untested. Scan-only use is fine: CUPS only opens the device when a USB queue prints.
-- webapp has no authentication. LAN only.
-- webapp converts untrusted documents with LibreOffice. It runs as non-root; keep it off the internet.
-- webapp upload accepts cross-site form posts (no auth or CSRF protection): any web page opened in a LAN browser can upload files to it. Another reason to keep it LAN only.
-- CUPS (incl. `/admin`) allows access from anywhere. Restrict it in `print/cupsd.conf` if your LAN isn't trusted.
+- A USB all-in-one used for both printing (`PRINT_USB=true`) and scanning may hit "Device busy". Untested. Scan-only use is fine: CUPS only opens the device when a USB queue prints.
 
 ## Deprecating v1
 

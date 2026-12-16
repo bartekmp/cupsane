@@ -364,6 +364,33 @@ test('rename keeps the Polish name in Content-Disposition', async () => {
   assert.ok(res.headers['content-disposition'].includes("filename*=UTF-8''Umowa%20za%C5%BC%C3%B3%C5%82%C4%87.pdf"));
 });
 
+test('GET /api/scans/:id/view serves a PDF inline', async () => {
+  const { app } = await setup();
+  await scanPage(app);
+  const [entry] = await saveBatch(app);
+  const res = await app.inject(`/api/scans/${entry.id}/view`);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'application/pdf');
+  assert.equal(res.headers['content-disposition'], undefined);
+  assert.equal(res.rawPayload.subarray(0, 4).toString(), '%PDF');
+});
+
+test('GET /api/scans/:id/view converts a TIFF to PNG for the browser', async () => {
+  const { app } = await setup();
+  await scanPage(app);
+  const [entry] = await saveBatch(app, { format: 'tiff', quality: 'none' });
+  const res = await app.inject(`/api/scans/${entry.id}/view`);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'image/png');
+  assert.equal(res.rawPayload.subarray(1, 4).toString(), 'PNG');
+});
+
+test('GET /api/scans/:id/view of an unknown id is 404', async () => {
+  const { app } = await setup();
+  const res = await app.inject('/api/scans/nope/view');
+  assert.equal(res.statusCode, 404);
+});
+
 test('rename to an empty name is 400 invalid_request', async () => {
   const { app } = await setup();
   await scanPage(app);

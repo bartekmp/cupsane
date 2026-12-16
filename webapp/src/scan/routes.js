@@ -241,6 +241,19 @@ export function registerScanRoutes(app, config, {
       .send(buffer);
   });
 
+  // The file as a browser can show it: no download header, and TIFF (which browsers
+  // cannot display) converted to PNG.
+  app.get('/api/scans/:id/view', async (request, reply) => {
+    const { id } = request.params;
+    const entry = await library.get(id);
+    const buffer = await readStoredFile(await library.filePath(id), id);
+    if (entry.ext === 'tif') {
+      const png = await limitRender(() => sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS }).png().toBuffer());
+      return reply.type('image/png').send(png);
+    }
+    return reply.type(entry.mime).send(buffer);
+  });
+
   app.get('/api/scans/:id/thumbnail', async (request, reply) => {
     const { id } = request.params;
     const buffer = await readStoredFile(await library.thumbnailPath(id), id);

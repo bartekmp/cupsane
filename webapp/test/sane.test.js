@@ -104,6 +104,16 @@ test('scan builds scanimage args', async () => {
   assert.ok(args.includes('--brightness 10'), args);
 });
 
+test('scan sets the source before mode and resolution', async () => {
+  // hpaio falls back to its default resolution when the source is set after it.
+  const { run, calls } = await fakeRun();
+  const scanner = createScanner({ configDir: '/unused', run });
+  await scanner.scan(HPAIO_ID, { ...A4_COLOR, source: 'Flatbed' });
+  const args = calls.at(-1);
+  assert.ok(args.indexOf('--source') < args.indexOf('--mode'), args.join(' '));
+  assert.ok(args.indexOf('--source') < args.indexOf('--resolution'), args.join(' '));
+});
+
 test('A4 height slightly over the bed is clamped to the bed', async () => {
   const { run, calls } = await fakeRun();
   const scanner = createScanner({ configDir: '/unused', run });

@@ -259,8 +259,13 @@ function clampAreaToBed(area, options) {
 
 function buildScanArgs(id, settings, options) {
   const area = clampAreaToBed(settings.area, options);
-  const args = [
-    '-d', id,
+  // The source goes first: hpaio resets the resolution to its default when the
+  // source is set after it, and the scan then comes out at 75 dpi.
+  const args = ['-d', id];
+  if (settings.source !== undefined) {
+    args.push('--source', settings.source);
+  }
+  args.push(
     '--format=png',
     '--mode', settings.mode,
     '--resolution', String(settings.resolution),
@@ -268,10 +273,7 @@ function buildScanArgs(id, settings, options) {
     '-t', String(area.y),
     '-x', String(area.width),
     '-y', String(area.height),
-  ];
-  if (settings.source !== undefined) {
-    args.push('--source', settings.source);
-  }
+  );
   if (settings.brightness !== undefined) {
     args.push('--brightness', String(settings.brightness));
   }

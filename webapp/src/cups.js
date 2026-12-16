@@ -22,6 +22,14 @@ const MAX_LABEL_LENGTH = 127;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 const GET_JOBS_TEST_FILE = fileURLToPath(new URL('./get-jobs.test', import.meta.url));
+const GET_PRINTER_TEST_FILE = fileURLToPath(new URL('./get-printer.test', import.meta.url));
+
+// Hostname or IPv4, optionally with a port.
+const ADDRESS_PATTERN = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
+const IPP_URI_PATTERN = /^ipp:\/\/([^/]+)\/ipp\/(print)?$/;
+const IPP_PATHS = ['/ipp/print', '/ipp/'];
+const PROBE_TIMEOUT_SECONDS = '5';
+const MAX_SUGGESTED_NAME_LENGTH = 40;
 
 // IPP job-state (name or enum number) -> state shown in the History.
 const JOB_STATES = {
@@ -217,8 +225,75 @@ export function createCups({ server, run }) {
     return parseJobStates(stdout);
   }
 
+  // Asks the printer itself (not the local CUPS server) for its model.
+  async function probePrinter(address) {
+    if (typeof address !== 'string' || !ADDRESS_PATTERN.test(address)) {
+      throw new InvalidInputError('invalid address');
+    }
+    for (const path of IPP_PATHS) {
+      const uri = `ipp://${address}${path}`;
+      try {
+        const { stdout } = await runTool(
+          'ipptool',
+          ['-T', PROBE_TIMEOUT_SECONDS, '-c', uri, GET_PRINTER_TEST_FILE],
+        );
+        const model = parseProbedModel(stdout);
+        return { uri, model, suggestedName: suggestPrinterName(model) };
+      } catch (err) {
+        if (!(err instanceof CupsError)) {
+          throw err;
+        }
+      }
+    }
+    throw new CupsError(`Cannot reach a printer at ${address}`);
+  }
+
+  // lpadmin -p overwrites an existing queue, so the name must be free.
+  async function addPrinter(name, uri) {
+    assertPrinterName(name);
+    const isIpp = isIppUri(uri);
+    if (!isIpp && !isUsbUri(uri)) {
+      throw new InvalidInputError('invalid printer uri');
+    }
+    if (await printerExists(name)) {
+      throw new InvalidInputError(`printer exists: ${name}`);
+    }
+    if (!isIpp) {
+      const usbPrinters = await listUsbPrinters();
+      if (!usbPrinters.some((printer) => printer.uri === uri)) {
+        throw new InvalidInputError('invalid printer uri');
+      }
+    }
+    await runTool('lpadmin', ['-p', name, '-E', '-v', uri, '-m', 'everywhere']);
+  }
+
+  async function removePrinter(name) {
+    assertPrinterName(name);
+    if (!(await printerExists(name))) {
+      throw new InvalidInputError(`unknown printer: ${name}`);
+    }
+    await runTool('lpadmin', ['-x', name]);
+  }
+
+  async function listUsbPrinters() {
+    const { stdout } = await runTool('lpinfo', ['-v']);
+    return splitLines(stdout)
+      .filter((line) => line.startsWith('direct usb://'))
+      .map((line) => line.slice('direct '.length))
+      .map((uri) => ({ uri, label: decodeURIComponent(uri.slice('usb://'.length).split('?')[0]) }));
+  }
+
   return {
-    listPrinters, printerExists, renamePrinter, getPrinterOptions, printPdf, getJobStates,
+    listPrinters,
+    printerExists,
+    renamePrinter,
+    getPrinterOptions,
+    printPdf,
+    getJobStates,
+    probePrinter,
+    addPrinter,
+    removePrinter,
+    listUsbPrinters,
   };
 }
 
@@ -287,6 +362,31 @@ function parseCsvLine(line) {
   }
   fields.push(field);
   return fields;
+}
+
+function isIppUri(uri) {
+  const match = typeof uri === 'string' ? uri.match(IPP_URI_PATTERN) : null;
+  return Boolean(match) && ADDRESS_PATTERN.test(match[1]);
+}
+
+function isUsbUri(uri) {
+  return typeof uri === 'string' && uri.startsWith('usb://');
+}
+
+// First data row of get-printer.test CSV output: model, then queue name.
+function parseProbedModel(csv) {
+  const [, row] = splitLines(csv).map(parseCsvLine);
+  const model = row?.[0];
+  if (!model) {
+    throw new CupsError('printer did not report its model');
+  }
+  return model;
+}
+
+function suggestPrinterName(model) {
+  return model
+    .replace(/[^A-Za-z0-9._@-]+/g, '_')
+    .slice(0, MAX_SUGGESTED_NAME_LENGTH);
 }
 
 function assertPrinterName(name) {

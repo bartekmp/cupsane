@@ -369,3 +369,142 @@ test('getJobStates rejects with CupsError when ipptool fails', async () => {
   const cups = createCups({ server: 'h:631', run });
   await assert.rejects(cups.getJobStates(), CupsError);
 });
+
+const GET_PRINTER_TEST_FILE = fileURLToPath(new URL('../src/get-printer.test', import.meta.url));
+const probeKey = (uri) => `ipptool -T 5 -c ${uri} ${GET_PRINTER_TEST_FILE}`;
+const PROBE_OUTPUT = 'printer-make-and-model,printer-name\n"Brother HL-L2350DW series",Brother\n';
+const SCHEDULER = { 'lpstat -r': 'scheduler is running\n' };
+
+test('probePrinter returns uri, model and suggested name from the first path', async () => {
+  const run = fakeRun({ [probeKey('ipp://192.168.0.27/ipp/print')]: PROBE_OUTPUT });
+  const cups = createCups({ server: 'h:631', run });
+  assert.deepEqual(await cups.probePrinter('192.168.0.27'), {
+    uri: 'ipp://192.168.0.27/ipp/print',
+    model: 'Brother HL-L2350DW series',
+    suggestedName: 'Brother_HL-L2350DW_series',
+  });
+});
+
+test('probePrinter falls back to /ipp/ and keeps the port', async () => {
+  const run = fakeRun({
+    [probeKey('ipp://p.lan:632/ipp/print')]: new CupsError('no route'),
+    [probeKey('ipp://p.lan:632/ipp/')]: PROBE_OUTPUT,
+  });
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.probePrinter('p.lan:632')).uri, 'ipp://p.lan:632/ipp/');
+});
+
+test('probePrinter reports an unreachable printer when both paths fail', async () => {
+  const run = fakeRun({
+    [probeKey('ipp://10.0.0.9/ipp/print')]: new CupsError('timeout'),
+    [probeKey('ipp://10.0.0.9/ipp/')]: new CupsError('timeout'),
+  });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.probePrinter('10.0.0.9'),
+    (err) => err instanceof CupsError && err.message === 'Cannot reach a printer at 10.0.0.9',
+  );
+});
+
+test('probePrinter caps the suggested name at 40 characters', async () => {
+  const model = 'A'.repeat(60);
+  const run = fakeRun({
+    [probeKey('ipp://h/ipp/print')]: `printer-make-and-model,printer-name\n${model},x\n`,
+  });
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.probePrinter('h')).suggestedName, 'A'.repeat(40));
+});
+
+test('probePrinter rejects hostile addresses without running anything', async () => {
+  const run = fakeRun({});
+  const cups = createCups({ server: 'h:631', run });
+  for (const address of ['a b', 'x;rm -rf', 'host/../x', 'http://h', '', 'h:123456', undefined]) {
+    await assert.rejects(cups.probePrinter(address), InvalidInputError);
+  }
+  assert.equal(run.calls.length, 0);
+});
+
+test('addPrinter creates a driverless queue after checking the name is free', async () => {
+  const run = fakeRun({
+    ...SCHEDULER,
+    'lpstat -e': 'Office\n',
+    'lpadmin -p Brother -E -v ipp://192.168.0.27/ipp/print -m everywhere': '',
+  });
+  const cups = createCups({ server: 'h:631', run });
+  await cups.addPrinter('Brother', 'ipp://192.168.0.27/ipp/print');
+  assert.deepEqual(run.calls.map((call) => call.cmd), ['lpstat', 'lpstat', 'lpadmin']);
+});
+
+test('addPrinter accepts a listed usb uri', async () => {
+  const run = fakeRun({
+    ...SCHEDULER,
+    'lpstat -e': 'Office\n',
+    'lpinfo -v': 'direct usb://HP/Deskjet%203510?serial=1\n',
+    'lpadmin -p Hp -E -v usb://HP/Deskjet%203510?serial=1 -m everywhere': '',
+  });
+  const cups = createCups({ server: 'h:631', run });
+  await cups.addPrinter('Hp', 'usb://HP/Deskjet%203510?serial=1');
+});
+
+test('addPrinter rejects an existing name and a bad name', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Brother\n' });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.addPrinter('Brother', 'ipp://h/ipp/print'),
+    (err) => err instanceof InvalidInputError && err.message === 'printer exists: Brother',
+  );
+  await assert.rejects(cups.addPrinter('bad name', 'ipp://h/ipp/print'), InvalidInputError);
+  assert.ok(run.calls.every((call) => call.cmd !== 'lpadmin'));
+});
+
+test('addPrinter rejects other uris and unlisted usb uris', async () => {
+  const run = fakeRun({
+    ...SCHEDULER,
+    'lpstat -e': '',
+    'lpinfo -v': 'direct usb://HP/Deskjet%203510\n',
+  });
+  const cups = createCups({ server: 'h:631', run });
+  for (const uri of [
+    'file:///etc/passwd',
+    'http://h/ipp/print',
+    'ipp://h/other',
+    'ipp://h;x/ipp/print',
+    'usb://Evil/Printer',
+    undefined,
+  ]) {
+    await assert.rejects(cups.addPrinter('Pr', uri), InvalidInputError);
+  }
+  assert.ok(run.calls.every((call) => call.cmd !== 'lpadmin'));
+});
+
+test('removePrinter deletes the queue', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Office\n', 'lpadmin -x Office': '' });
+  const cups = createCups({ server: 'h:631', run });
+  await cups.removePrinter('Office');
+  assert.deepEqual(run.calls.at(-1), { cmd: 'lpadmin', args: ['-x', 'Office'], opts: {} });
+});
+
+test('removePrinter rejects an unknown printer', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Office\n' });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.removePrinter('Gone'),
+    (err) => err instanceof InvalidInputError && err.message === 'unknown printer: Gone',
+  );
+});
+
+test('listUsbPrinters parses direct usb lines only', async () => {
+  const run = fakeRun({
+    'lpinfo -v': [
+      'network ipp',
+      'direct usb://HP/Deskjet%203510?serial=ABC',
+      'direct hp',
+      'network socket',
+      '',
+    ].join('\n'),
+  });
+  const cups = createCups({ server: 'h:631', run });
+  assert.deepEqual(await cups.listUsbPrinters(), [
+    { uri: 'usb://HP/Deskjet%203510?serial=ABC', label: 'HP/Deskjet 3510' },
+  ]);
+});

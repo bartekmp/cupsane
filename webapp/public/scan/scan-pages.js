@@ -88,6 +88,7 @@ function thumbElement(page, index) {
 
 function renderThumbs() {
   $('scan-pages-empty').hidden = pages.length > 0;
+  $('scan-pages-hint').hidden = pages.length === 0;
   $('scan-discard').hidden = pages.length === 0;
   $('scan-thumbs').replaceChildren(...pages.map(thumbElement));
   deps.onPagesChange(pages.length);
@@ -135,8 +136,9 @@ function renderEditor() {
     button.disabled = isSaving();
   }
   $('scan-editor-image').src = pageImageUrl(page, 'full');
-  // While saves are pending the sliders show what the user set, not the older server state.
-  if (!isSaving()) {
+  // While saves are pending or a slider is being moved, the sliders show what the user set,
+  // not the older server state.
+  if (!isSaving() && !isSliderActive()) {
     setSlider('scan-brightness', edits.brightness);
     setSlider('scan-contrast', edits.contrast);
   }
@@ -361,6 +363,51 @@ const EDIT_ACTIONS = {
   reset: () => saveEdits(structuredClone(DEFAULT_EDITS)),
 };
 
+// While a slider moves, the edit is saved once it rests for this long (ms), so fast
+// sliding does not send a request per step.
+const SLIDER_REST_MS = 250;
+const sliderTimers = {};
+const sliderSent = {};
+let slidersMoving = 0;
+
+function isSliderActive() {
+  return slidersMoving > 0 || Object.keys(sliderTimers).length > 0;
+}
+
+function bindSlider(id, key) {
+  const input = $(id);
+  let moving = false;
+
+  input.addEventListener('input', () => {
+    renderSlider(input);
+    if (!moving) {
+      moving = true;
+      slidersMoving += 1;
+    }
+    clearTimeout(sliderTimers[key]);
+    sliderTimers[key] = setTimeout(() => {
+      delete sliderTimers[key];
+      sliderSent[key] = Number(input.value);
+      saveEdits({ [key]: sliderSent[key] });
+    }, SLIDER_REST_MS);
+  });
+
+  // Release: save the final value unless the rest timer already did.
+  input.addEventListener('change', () => {
+    if (moving) {
+      moving = false;
+      slidersMoving -= 1;
+    }
+    clearTimeout(sliderTimers[key]);
+    delete sliderTimers[key];
+    const value = Number(input.value);
+    if (sliderSent[key] !== value) {
+      sliderSent[key] = value;
+      saveEdits({ [key]: value });
+    }
+  });
+}
+
 function bindEditor() {
   $('scan-editor').addEventListener('click', (event) => {
     const button = event.target.closest('[data-edit]');
@@ -374,11 +421,9 @@ function bindEditor() {
     }
   });
 
-  // Sliders follow the finger at once but are applied on release.
-  for (const [id, key] of [['scan-brightness', 'brightness'], ['scan-contrast', 'contrast']]) {
-    $(id).addEventListener('input', (event) => renderSlider(event.target));
-    $(id).addEventListener('change', (event) => saveEdits({ [key]: Number(event.target.value) }));
-  }
+  // Sliders follow the finger at once; the image updates whenever they rest.
+  bindSlider('scan-brightness', 'brightness');
+  bindSlider('scan-contrast', 'contrast');
 
   bindCropDrawing();
 }

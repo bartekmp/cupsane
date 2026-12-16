@@ -1,229 +1,127 @@
 # cupsane
 
-[![Docker Hub](https://img.shields.io/docker/v/bartekmp/cupsane?label=Docker%20Hub&logo=docker)](https://hub.docker.com/r/bartekmp/cupsane)
-[![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-bartekmp%2Fcupsane-blue?logo=github)](https://ghcr.io/bartekmp/cupsane)
+[![print](https://img.shields.io/docker/v/bartekmp/cupsane-print?label=cupsane-print&logo=docker)](https://hub.docker.com/r/bartekmp/cupsane-print)
+[![scan](https://img.shields.io/docker/v/bartekmp/cupsane-scan?label=cupsane-scan&logo=docker)](https://hub.docker.com/r/bartekmp/cupsane-scan)
+[![webapp](https://img.shields.io/docker/v/bartekmp/cupsane-webapp?label=cupsane-webapp&logo=docker)](https://hub.docker.com/r/bartekmp/cupsane-webapp)
+[![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-bartekmp%2Fcupsane--*-blue?logo=github)](https://github.com/bartekmp?tab=packages&repo_name=cupsane)
 [![Build](https://github.com/bartekmp/cupsane/actions/workflows/build-and-push.yml/badge.svg)](https://github.com/bartekmp/cupsane/actions/workflows/build-and-push.yml)
 
-A containerized CUPS print server with SANE scanner support and web-based scanning interface (scanservjs), designed for network printing and scanning with HP printers/scanners.
+Self-hosted printing and scanning for the LAN, split into three images. Run only what you need.
 
-## Features
+## Components
 
-- **CUPS** - Network print server with web interface
-- **SANE** - Scanner backend with network support
-- **scanservjs** - Web-based scanning interface
-- **HP printer/scanner support** via HPLIP
-- **Persistent configuration** - Printer and scanner settings survive container restarts
-- **Network accessible** - All services available on your LAN
+| Component | Image | Ports (compose / k8s hostPort) | What it does |
+|-----------|-------|--------------------------------|--------------|
+| print | `bartekmp/cupsane-print` | 631 / 8631 | CUPS print server (cups-filters, HPLIP, gutenprint, driverless IPP) |
+| scan | `bartekmp/cupsane-scan` | 6566 / 6566 | SANE + saned only (owns the USB scanner) |
+| webapp | `bartekmp/cupsane-webapp` | 8633 / 8633 | Web UI: print documents via CUPS, scan via saned |
 
-## Services & Ports
+Images are also published as `ghcr.io/bartekmp/cupsane-{print,scan,webapp}`. webapp also has `ocr` / `<version>-ocr` tags with tesseract (searchable PDF and text scan formats).
+To use it, set `image: bartekmp/cupsane-webapp:ocr` for webapp in `docker-compose.yml` or `k8s/webapp.yaml`.
 
-- **8631** - CUPS web interface (IPP printing)
-- **6566** - SANE network scanner daemon (for external SANE clients)
-- **8632** - scanservjs web scanner interface (container listens on 8081)
+## Quick start (Docker Compose)
 
-## Architecture
+All services use host networking. Pick profiles:
 
-The container runs three services:
-- **saned** — owns the USB scanner, exposes it over the network
-- **scanservjs** — web UI that connects to saned via SANE net backend
-- **cupsd** — print server
+```bash
+docker compose --profile print up -d                                     # print only
+docker compose --profile scan up -d                                      # scan only
+docker compose --profile print --profile webapp up -d                  # print + web UI
+docker compose --profile print --profile scan --profile webapp up -d   # everything
+```
 
-This architecture avoids "Device busy" conflicts by having a single process (saned) access the USB device.
+- CUPS: `http://<host>:631`
+- webapp: `http://<host>:8633`
 
-## Environment Variables
+CUPS data goes to `./storage/`. webapp uses the named volumes `webapp-data` and `webapp-scans` (Scans library, `/scans`). For a bind mount instead (container runs as uid 1000):
+
+```bash
+mkdir -p ./storage/webapp && sudo chown 1000:1000 ./storage/webapp
+# then in docker-compose.yml: - ./storage/webapp:/data
+```
+
+Print history lives on its own named volume `webapp-history` (`/history`). To keep it on a NAS, bind-mount an NFS/SMB mount owned by uid 1000:
+
+```bash
+sudo chown 1000:1000 /mnt/nas/webapp-history
+# then in docker-compose.yml: - /mnt/nas/webapp-history:/history
+```
+
+## Adding a network printer (driverless)
+
+```bash
+docker compose exec print lpadmin -p <name> -E -v ipp://<printer-ip>/ipp/print -m everywhere
+```
+
+## USB printers
+
+`print` runs unprivileged without USB by default. Opt in with the override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.usb-print.yml --profile print up -d
+docker compose exec print lpinfo -v | grep usb
+```
+
+On k8s, uncomment the `privileged` + `usb-bus` blocks in `k8s/print.yaml`.
+
+## webapp environment
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SANE_FORCE_HPAIO_ONLY` | `1` | Use minimal SANE config (hpaio only) for fast scanner detection |
-| `SANED_PORT` | `6566` | Port for saned network scanner daemon |
-| `TZ` | — | Timezone (e.g., `Europe/Warsaw`) |
+| `PORT` | `8633` | HTTP port |
+| `CUPS_SERVER` | `localhost:631` | CUPS server (`host:port`) |
+| `DATA_DIR` | `/data` | Uploads and converted PDFs |
+| `RETENTION_HOURS` | `72` | Queued files older than this are deleted |
+| `HISTORY_DIR` | `<DATA_DIR>/history` | Printed files (History). Never expires; delete in the UI |
+| `MAX_UPLOAD_MB` | `50` | Max size per uploaded file |
+| `SOFFICE_TIMEOUT_MS` | `120000` | LibreOffice conversion timeout |
+| `MODULES` | `print` | Enabled modules, comma list of `print`, `scan` (compose/k8s set `print,scan`) |
+| `SANE_HOST` | `localhost` | saned host (port fixed at 6566) |
+| `SCANS_DIR` | `<DATA_DIR>/scans` | Saved scans (Scans library) |
+| `OCR_LANG` | `pol+eng` | tesseract languages (`ocr` image only) |
 
-## Deployment Methods
+Printing moves files from the queue to History, where they can be printed again.
 
-### 1. Docker Run
+## Scanning
 
-#### Quick Start (no persistence)
-```bash
-docker run --rm -d \
-  --name cupsane \
-  --privileged \
-  -v /var/run/dbus:/var/run/dbus \
-  -v /dev/bus/usb:/dev/bus/usb \
-  -p 8631:631 \
-  -p 6566:6566 \
-  -p 8632:8081 \
-  bartekmp/cupsane:latest
-```
+The `scan` container only runs saned on port 6566. webapp (`MODULES=print,scan`) reaches it via the SANE `net` backend at `SANE_HOST`; it never touches USB.
 
-#### With Persistence
-```bash
-# Create data directories
-mkdir -p ./storage/cups-config ./storage/cups-cache ./storage/cups-spool ./storage/scans
+- `SANE_FORCE_HPAIO_ONLY` (default `1`): hpaio-only SANE config for fast detection.
+- `scan/saned.conf` must allow the webapp host. `localhost` is always allowed (host networking, the default).
+- On a bridge network saned also opens a random data port per scan. Pin it with `data_portrange = 10000 - 10100` in `saned.conf` and publish that range with 6566.
 
-# Run container
-docker run --rm -d \
-  --name cupsane \
-  --privileged \
-  -v /var/run/dbus:/var/run/dbus \
-  -v /dev/bus/usb:/dev/bus/usb \
-  -v ./storage/cups-config:/etc/cups \
-  -v ./storage/cups-cache:/var/cache/cups \
-  -v ./storage/cups-spool:/var/spool/cups \
-  -v ./storage/scans:/var/lib/scanservjs/output \
-  -e TZ=Europe/Warsaw \
-  -p 8631:631 \
-  -p 6566:6566 \
-  -p 8632:8081 \
-  bartekmp/cupsane:latest
-```
+## Kubernetes
 
-### 2. Docker Compose
-
-Perfect for TrueNAS SCALE and other Docker environments.
+One Deployment + Service per component in `k8s/`. `scan` is pinned to node `workstation` (edit `nodeSelector`). Both `scan` and webapp (same node) use `hostNetwork: true` (saned opens a random data port per scan); webapp reaches saned at `localhost`, CUPS via the `cupsane-print:8631` Service.
 
 ```bash
-# Create project directory
-mkdir cupsane && cd cupsane
-
-# Copy docker-compose.yml to this directory
-
-# Create data directories
-mkdir -p cups-config cups-cache cups-spool scans
-
-# Start services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop services
-docker-compose down
+sudo mkdir -p /opt/cupsd-data/{config,cache,spool} /opt/webapp-data /opt/webapp-history /opt/webapp-scans
+sudo chown 1000:1000 /opt/webapp-data /opt/webapp-history /opt/webapp-scans
+kubectl apply -f k8s/print.yaml -f k8s/webapp.yaml   # and/or k8s/scan.yaml
 ```
 
-### 3. Kubernetes (k3s/k8s)
+For history on a NAS, swap the `history` hostPath for the commented `nfs` volume in `k8s/webapp.yaml`. On k8s, requester hostnames usually show as IPs: cluster DNS doesn't reach Tailscale MagicDNS.
 
-#### Prerequisites
-```bash
-# Create persistent storage directories on the workstation node
-sudo mkdir -p /opt/cupsd-data/{config,cache,spool}
-sudo chmod 755 /opt/cupsd-data/{config,cache,spool}
-```
+## Upgrading from v1
 
-#### Deploy
-```bash
-# Apply the deployment
-kubectl apply -f cupsd-deployment.yaml
+v1 (single `bartekmp/cupsane` image with scanservjs) lives on the `v1` branch. v2 splits it into `cupsane-print`, `cupsane-scan` and `cupsane-webapp`; scanning moved from scanservjs (port 8081) into the webapp (8633). Update your compose/k8s files from this repo.
 
-# Check status
-kubectl get pods -l app=cupsane
-kubectl logs -f deployment/cupsane
+## Caveats
 
-# Access services (replace <node-ip> with your workstation IP)
-# CUPS: http://<node-ip>:8631
-# Scanner web: http://<node-ip>:8632
-```
+- A USB all-in-one used for both printing (USB override) and scanning may hit "Device busy". Untested. Scan-only use is fine: CUPS only opens the device when a USB queue prints.
+- webapp has no authentication. LAN only.
+- webapp converts untrusted documents with LibreOffice. It runs as non-root; keep it off the internet.
+- webapp upload accepts cross-site form posts (no auth or CSRF protection): any web page opened in a LAN browser can upload files to it. Another reason to keep it LAN only.
+- CUPS (incl. `/admin`) allows access from anywhere. Restrict it in `print/cupsd.conf` if your LAN isn't trusted.
 
-#### Node Selector
-The deployment includes a node selector to pin the pod to the `workstation` node where the USB printer is connected. Modify `nodeSelector` in `cupsd-deployment.yaml` if your node has a different hostname.
+## Migrating from `bartekmp/cupsane`
 
-## Configuration
+The monolithic `bartekmp/cupsane` image is no longer built.
 
-### CUPS Web Interface
-Access at `http://<your-ip>:8631`
-
-- Add printers via the web interface
-- Configure print queues and sharing
-- Monitor print jobs
-
-### Scanner Web Interface
-Access at `http://<your-ip>:8632`
-
-- Web-based scanning interface
-- Preview and adjust scan settings
-- Save scans as PDF, PNG, JPG, or TIF
-- Download scans directly from browser
-
-### Network Configuration
-The CUPS server is configured to allow access from:
-- `192.168.0.0/24` (IPv4)
-- `fd21:37::/64` (IPv6)
-
-To modify network access, edit `cupsd.conf` and rebuild the image.
-
-## Persistent Data
-
-The following directories are persisted:
-- `/etc/cups` - CUPS configuration and printer definitions
-- `/var/cache/cups` - CUPS cache files
-- `/var/spool/cups` - Print job queue
-- `/var/lib/scanservjs/output` - Scanned documents
-
-## Troubleshooting
-
-### Check if printer is detected
-```bash
-# Docker
-docker exec cupsane scanimage -L
-
-# Kubernetes
-kubectl exec deployment/cupsane -- scanimage -L
-```
-
-### View logs
-```bash
-# Docker
-docker logs cupsane
-
-# Docker Compose
-docker-compose logs -f
-
-# Kubernetes
-kubectl logs deployment/cupsane
-```
-
-### Restart services
-```bash
-# Docker
-docker restart cupsane
-
-# Docker Compose
-docker-compose restart
-
-# Kubernetes
-kubectl rollout restart deployment/cupsane
-```
-
-## Building from Source
-
-```bash
-# Build image
-docker build -t cupsane .
-
-# Test locally
-docker run --rm --privileged -p 8631:631 -p 8632:8081 cupsane
-
-# Note: to avoid slow scanner discovery, the image uses an hpaio-only SANE config by default.
-# You can disable this with: -e SANE_FORCE_HPAIO_ONLY=0
-
-# Push to registry
-docker tag cupsane bartekmp/cupsane:latest
-docker push bartekmp/cupsane:latest
-```
-
-## Requirements
-
-- USB printer/scanner connected to the host
-- Privileged container access (for USB device access)
-- D-Bus support on host system
-
-## Supported Printers
-
-Primarily designed for HP printers/scanners via HPLIP, but also supports:
-- Generic PostScript printers
-- PDF printing (cups-pdf)
-- Network printers via IPP
-- AirScan-compatible scanners
+1. Stop the old `cupsd` compose service / `cupsane` Deployment.
+2. Compose: use the new `docker-compose.yml` with `--profile print --profile scan`. `./storage/cups-*` paths are unchanged.
+3. k8s: `kubectl delete deployment,service cupsane`, then apply `k8s/print.yaml` and `k8s/scan.yaml` (same `/opt/cupsd-data` paths).
 
 ## License
 
-See LICENSE file for details.
+See LICENSE.

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>cupsane</title>
+  <link rel="stylesheet" href="/vendor/beercss/beer.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top-bar primary-container">
+    <nav>
+      <i id="app-icon">print</i>
+      <h1 class="max" id="app-title" data-i18n="app.title"></h1>
+      <nav class="group connected view-switch" id="view-switch">
+        <button class="active" data-view="print"><i>print</i><span data-i18n="view.print"></span></button>
+        <button data-view="history"><i>history</i><span data-i18n="view.history"></span></button>
+        <button data-view="scan" hidden><i>scanner</i><span data-i18n="view.scan"></span></button>
+        <button data-view="scans" hidden><i>photo_library</i><span data-i18n="view.scans"></span></button>
+      </nav>
+      <button id="lang-button" class="border" data-i18n-title="lang.switch">
+        <i>translate</i>
+        <span id="lang-label"></span>
+      </button>
+    </nav>
+    <nav class="group connected module-switch" id="module-switch" hidden>
+      <button class="active" data-module="print"><i>print</i><span data-i18n="module.print"></span></button>
+      <button data-module="scan"><i>scanner</i><span data-i18n="module.scan"></span></button>
+    </nav>
+    <div class="tabs mobile-tabs" id="tabs">
+      <a href="#" data-tab="files" class="active"><i>description</i><span data-i18n="tab.files"></span></a>
+      <a href="#" data-tab="settings"><i>tune</i><span data-i18n="tab.settings"></span></a>
+      <a href="#" data-tab="preview"><i>visibility</i><span data-i18n="tab.preview"></span></a>
+      <a href="#" data-tab="history"><i>history</i><span data-i18n="tab.history"></span></a>
+    </div>
+    <div class="tabs mobile-tabs" id="scan-tabs" hidden>
+      <a href="#" data-tab="settings" class="active"><i>tune</i><span data-i18n="tab.settings"></span></a>
+      <a href="#" data-tab="preview"><i>visibility</i><span data-i18n="tab.preview"></span></a>
+      <a href="#" data-tab="pages"><i>auto_stories</i><span data-i18n="tab.pages"></span></a>
+      <a href="#" data-tab="scans"><i>photo_library</i><span data-i18n="tab.scans"></span></a>
+    </div>
+  </header>
+
+  <main class="layout" id="layout" data-tab="files">
+    <article class="panel round no-margin" data-panel="files" id="files-panel">
+      <h2 data-i18n="files.title"></h2>
+
+      <label class="button upload-button">
+        <i>upload_file</i>
+        <span id="upload-label" data-i18n="files.upload"></span>
+        <input type="file" id="file-input" multiple>
+      </label>
+      <progress id="upload-progress" hidden></progress>
+
+      <div class="drop-hint" data-i18n="files.drop"></div>
+      <p id="files-empty" class="files-empty" data-i18n="files.empty"></p>
+      <ul id="file-list" class="file-list"></ul>
+      <button id="clear-files" class="transparent clear-files" hidden>
+        <i>delete_sweep</i>
+        <span data-i18n="files.clearAll"></span>
+      </button>
+
+      <label class="toggle-row">
+        <span class="max" data-i18n="files.merge"></span>
+        <span class="switch"><input type="checkbox" id="merge" checked><span></span></span>
+      </label>
+    </article>
+
+    <article class="panel round no-margin" data-panel="settings">
+      <h2 data-i18n="settings.title"></h2>
+
+      <p id="no-printers" class="no-printers" hidden>
+        <i>print_disabled</i>
+        <span data-i18n="settings.noPrinters"></span>
+      </p>
+      <div class="printer-row" id="printer-field">
+        <div class="field label suffix border">
+          <select id="printer"></select>
+          <label data-i18n="settings.printer"></label>
+          <i>arrow_drop_down</i>
+        </div>
+        <button id="rename-button" class="transparent circle" data-i18n-title="rename.open"><i>edit</i></button>
+      </div>
+
+      <div class="field label border">
+        <input type="number" id="copies" min="1" max="99" step="1" value="1" inputmode="numeric" placeholder=" ">
+        <label data-i18n="settings.copies"></label>
+      </div>
+
+      <div class="field label suffix border">
+        <select id="orientation">
+          <option value="auto" data-i18n="orientation.auto"></option>
+          <option value="portrait" data-i18n="orientation.portrait"></option>
+          <option value="landscape" data-i18n="orientation.landscape"></option>
+        </select>
+        <label data-i18n="settings.orientation"></label>
+        <i>arrow_drop_down</i>
+      </div>
+
+      <div class="field label border">
+        <input type="number" id="margins" min="0" max="50" step="1" value="0" inputmode="numeric" placeholder=" ">
+        <label data-i18n="settings.margins"></label>
+      </div>
+
+      <label class="toggle-row">
+        <span class="max" data-i18n="settings.fit"></span>
+        <span class="switch"><input type="checkbox" id="fit" checked><span></span></span>
+      </label>
+
+      <div class="field label suffix border">
+        <select id="images-per-sheet">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="4">4</option>
+        </select>
+        <label data-i18n="settings.imagesPerSheet"></label>
+        <i>arrow_drop_down</i>
+        <output id="images-per-sheet-help" data-i18n="settings.imagesPerSheetNoMerge" hidden></output>
+      </div>
+
+      <div id="printer-options"></div>
+    </article>
+
+    <article class="panel round no-margin" data-panel="preview">
+      <h2 data-i18n="preview.title"></h2>
+      <progress id="preview-progress" hidden></progress>
+      <p id="preview-empty" class="preview-empty" data-i18n="preview.empty"></p>
+      <div id="preview-pages" class="preview-pages" hidden></div>
+    </article>
+  </main>
+
+  <main class="history-view" id="history-view" hidden>
+    <article class="panel round no-margin">
+      <div class="history-header">
+        <h2 class="max" data-i18n="history.title"></h2>
+        <span id="history-total" class="history-meta"></span>
+        <button id="history-clear" class="transparent">
+          <i>delete_sweep</i>
+          <span data-i18n="history.clearAll"></span>
+        </button>
+      </div>
+      <progress id="history-progress" hidden></progress>
+      <p id="history-empty" class="history-empty" data-i18n="history.empty" hidden></p>
+      <div id="history-list" class="history-list"></div>
+    </article>
+  </main>
+
+  <main class="layout" id="scan-view" data-tab="settings" hidden>
+    <article class="panel round no-margin" data-panel="settings">
+      <h2 data-i18n="settings.title"></h2>
+
+      <p id="scan-unavailable" class="no-printers" hidden>
+        <i>scanner</i>
+        <span id="scan-unavailable-text"></span>
+      </p>
+      <div class="printer-row">
+        <div class="field label suffix border">
+          <select id="scan-device"></select>
+          <label data-i18n="scan.device"></label>
+          <i>arrow_drop_down</i>
+        </div>
+        <button id="scan-refresh" class="transparent circle" data-i18n-title="scan.refresh"><i>refresh</i></button>
+      </div>
+      <progress id="scan-settings-progress" hidden></progress>
+
+      <div id="scan-option-fields" hidden>
+        <div class="field label suffix border" id="scan-source-field">
+          <select id="scan-source"></select>
+          <label data-i18n="scan.source"></label>
+          <i>arrow_drop_down</i>
+        </div>
+
+        <div class="field label suffix border">
+          <select id="scan-mode"></select>
+          <label data-i18n="scan.mode"></label>
+          <i>arrow_drop_down</i>
+        </div>
+
+        <div class="field label suffix border">
+          <select id="scan-resolution"></select>
+          <label data-i18n="scan.resolution"></label>
+          <i>arrow_drop_down</i>
+        </div>
+
+        <div class="field label suffix border">
+          <select id="scan-area">
+            <option value="a4" data-i18n="scan.area.a4"></option>
+            <option value="letter" data-i18n="scan.area.letter"></option>
+            <option value="full" data-i18n="scan.area.full"></option>
+            <option value="custom" data-i18n="scan.area.custom"></option>
+          </select>
+          <label data-i18n="scan.area"></label>
+          <i>arrow_drop_down</i>
+          <output id="scan-area-size"></output>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel round no-margin" data-panel="preview">
+      <h2 data-i18n="preview.title"></h2>
+
+      <nav class="scan-actions">
+        <button id="scan-preview-button" class="border" disabled>
+          <i>visibility</i>
+          <span data-i18n="scan.preview"></span>
+        </button>
+        <button id="scan-button" disabled>
+          <i>scanner</i>
+          <span data-i18n="scan.scan"></span>
+        </button>
+      </nav>
+      <progress id="scan-progress" hidden></progress>
+
+      <p id="scan-area-hint" class="scan-hint" data-i18n="scan.areaHint"></p>
+      <div id="scan-bed" class="scan-bed">
+        <img id="scan-bed-image" alt="" hidden>
+        <div id="scan-area-rect" class="scan-rect" hidden></div>
+      </div>
+
+      <div id="scan-area-fields" class="scan-area-fields">
+        <div class="field label border small no-margin">
+          <input type="number" id="scan-area-x" min="0" step="0.1" inputmode="decimal" placeholder=" ">
+          <label data-i18n="scan.area.x"></label>
+        </div>
+        <div class="field label border small no-margin">
+          <input type="number" id="scan-area-y" min="0" step="0.1" inputmode="decimal" placeholder=" ">
+          <label data-i18n="scan.area.y"></label>
+        </div>
+        <div class="field label border small no-margin">
+          <input type="number" id="scan-area-width" min="1" step="0.1" inputmode="decimal" placeholder=" ">
+          <label data-i18n="scan.area.width"></label>
+        </div>
+        <div class="field label border small no-margin">
+          <input type="number" id="scan-area-height" min="1" step="0.1" inputmode="decimal" placeholder=" ">
+          <label data-i18n="scan.area.height"></label>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel round no-margin" data-panel="pages">
+      <div class="history-header">
+        <h2 class="max" data-i18n="scan.pages.title"></h2>
+        <button id="scan-discard" class="transparent" hidden>
+          <i>delete_sweep</i>
+          <span data-i18n="scan.pages.discard"></span>
+        </button>
+      </div>
+      <p id="scan-pages-empty" class="files-empty" data-i18n="scan.pages.empty"></p>
+      <div id="scan-thumbs" class="scan-thumbs"></div>
+
+      <section id="scan-editor" class="scan-editor" hidden>
+        <div>
+          <nav class="scan-tools">
+            <button class="circle transparent" data-edit="rotate-left" data-i18n-title="scan.edit.rotateLeft"><i>rotate_left</i></button>
+            <button class="circle transparent" data-edit="rotate-right" data-i18n-title="scan.edit.rotateRight"><i>rotate_right</i></button>
+            <button class="circle transparent" data-edit="rotate-180" data-i18n-title="scan.edit.rotate180"><i>sync</i></button>
+            <button class="circle transparent" data-edit="flip-h" data-i18n-title="scan.edit.flipH"><i>flip</i></button>
+            <button class="circle transparent" data-edit="flip-v" data-i18n-title="scan.edit.flipV"><i class="rotate-90">flip</i></button>
+            <button class="circle transparent" data-edit="crop" data-i18n-title="scan.edit.crop"><i>crop</i></button>
+            <button class="circle transparent" data-edit="move-left" data-i18n-title="scan.edit.moveLeft"><i>arrow_back</i></button>
+            <button class="circle transparent" data-edit="move-right" data-i18n-title="scan.edit.moveRight"><i>arrow_forward</i></button>
+            <button class="circle transparent" data-edit="delete" data-i18n-title="scan.edit.delete"><i>delete</i></button>
+          </nav>
+
+          <nav id="scan-crop-bar" class="scan-crop-bar" hidden>
+            <span class="max" data-i18n="scan.edit.cropHint"></span>
+            <button class="border" data-edit="crop-cancel" data-i18n="scan.edit.cropCancel"></button>
+            <button data-edit="crop-apply" id="scan-crop-apply" data-i18n="scan.edit.cropApply"></button>
+          </nav>
+
+          <div class="scan-page-image">
+            <img id="scan-editor-image" alt="">
+            <div id="scan-crop-layer" class="scan-crop-layer" hidden>
+              <div id="scan-crop-rect" class="scan-rect" hidden></div>
+            </div>
+          </div>
+
+          <div class="scan-level">
+            <span data-i18n="scan.edit.brightness"></span>
+            <label class="slider">
+              <input type="range" id="scan-brightness" min="-100" max="100" step="1" value="0">
+              <span></span>
+            </label>
+            <output id="scan-brightness-value">0</output>
+          </div>
+          <div class="scan-level">
+            <span data-i18n="scan.edit.contrast"></span>
+            <label class="slider">
+              <input type="range" id="scan-contrast" min="-100" max="100" step="1" value="0">
+              <span></span>
+            </label>
+            <output id="scan-contrast-value">0</output>
+          </div>
+
+          <div id="scan-filters" class="scan-filters">
+            <button class="chip" data-filter="auto-level"><i>check</i><span data-i18n="scan.filter.auto-level"></span></button>
+            <button class="chip" data-filter="auto-contrast"><i>check</i><span data-i18n="scan.filter.auto-contrast"></span></button>
+            <button class="chip" data-filter="more-contrast"><i>check</i><span data-i18n="scan.filter.more-contrast"></span></button>
+            <button class="chip" data-filter="threshold"><i>check</i><span data-i18n="scan.filter.threshold"></span></button>
+            <button class="chip" data-filter="blur"><i>check</i><span data-i18n="scan.filter.blur"></span></button>
+          </div>
+
+          <nav class="scan-editor-footer">
+            <button class="transparent" data-edit="reset-crop" id="scan-reset-crop">
+              <i>crop_free</i>
+              <span data-i18n="scan.edit.resetCrop"></span>
+            </button>
+            <button class="transparent" data-edit="reset">
+              <i>restart_alt</i>
+              <span data-i18n="scan.edit.reset"></span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <section id="scan-save" class="scan-save" hidden>
+        <h3 class="history-section" data-i18n="scan.save.title"></h3>
+        <div class="scan-save-fields">
+          <div class="field label suffix border small no-margin">
+            <select id="scan-format"></select>
+            <label data-i18n="scan.save.format"></label>
+            <i>arrow_drop_down</i>
+          </div>
+          <div class="field label suffix border small no-margin" id="scan-quality-field">
+            <select id="scan-quality"></select>
+            <label data-i18n="scan.save.quality"></label>
+            <i>arrow_drop_down</i>
+          </div>
+          <div class="field label border small no-margin scan-save-name">
+            <input id="scan-name" maxlength="120" autocomplete="off" spellcheck="false">
+            <label class="active" data-i18n="scan.save.name"></label>
+          </div>
+        </div>
+        <label class="toggle-row">
+          <span class="max" data-i18n="scan.save.keep"></span>
+          <span class="switch"><input type="checkbox" id="scan-keep"><span></span></span>
+        </label>
+        <progress id="scan-save-progress" hidden></progress>
+        <nav class="right-align">
+          <button id="scan-save-button"><i>save</i><span data-i18n="scan.save.button"></span></button>
+        </nav>
+      </section>
+    </article>
+  </main>
+
+  <main class="history-view" id="scans-view" hidden>
+    <article class="panel round no-margin">
+      <div class="history-header">
+        <h2 class="max" data-i18n="scans.title"></h2>
+        <span id="scans-total" class="history-meta"></span>
+        <button id="scans-clear" class="transparent" hidden>
+          <i>delete_sweep</i>
+          <span data-i18n="scans.clearAll"></span>
+        </button>
+      </div>
+      <progress id="scans-progress" hidden></progress>
+      <p id="scans-empty" class="history-empty" data-i18n="scans.empty" hidden></p>
+      <div id="scans-list" class="scans-list"></div>
+    </article>
+  </main>
+
+  <button id="print-button" class="large print-button elevate" disabled>
+    <i>print</i>
+    <span id="print-label" data-i18n="print.button"></span>
+  </button>
+
+  <dialog id="rename-dialog">
+    <form method="dialog" id="rename-form">
+      <h5 data-i18n="rename.title"></h5>
+      <div class="field label border">
+        <input id="rename-input" maxlength="127" placeholder=" " autocomplete="off">
+        <label data-i18n="rename.label"></label>
+        <span class="helper" data-i18n="rename.hint"></span>
+      </div>
+      <nav class="right-align">
+        <button type="button" class="border" id="rename-cancel" data-i18n="rename.cancel"></button>
+        <button type="submit" data-i18n="rename.save"></button>
+      </nav>
+    </form>
+  </dialog>
+
+  <dialog id="scan-rename-dialog">
+    <form method="dialog" id="scan-rename-form" novalidate>
+      <h5 data-i18n="scans.renameTitle"></h5>
+      <div class="field label border" id="scan-rename-field">
+        <input id="scan-rename-input" maxlength="120" placeholder=" " autocomplete="off" spellcheck="false">
+        <label data-i18n="scans.renameLabel"></label>
+        <output class="invalid" id="scan-rename-error" data-i18n="scans.renameEmpty" hidden></output>
+      </div>
+      <nav class="right-align">
+        <button type="button" class="border" id="scan-rename-cancel" data-i18n="rename.cancel"></button>
+        <button type="submit" data-i18n="rename.save"></button>
+      </nav>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog">
+    <form method="dialog">
+      <h5 id="confirm-title"></h5>
+      <p id="confirm-text"></p>
+      <nav class="right-align">
+        <button type="submit" value="cancel" class="border" data-i18n="confirm.cancel"></button>
+        <button type="submit" value="ok" id="confirm-ok"></button>
+      </nav>
+    </form>
+  </dialog>
+
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite">
+    <span id="snackbar-text" class="max"></span>
+    <button id="snackbar-close" class="transparent circle small" data-i18n-title="snackbar.close"><i>close</i></button>
+  </div>
+
+  <template id="file-item-template">
+    <li class="file-item">
+      <div class="file-row">
+        <label class="checkbox large">
+          <input type="checkbox" data-role="selected" data-i18n-title="files.select">
+          <span></span>
+        </label>
+        <div class="max file-meta">
+          <div class="file-name" data-role="name"></div>
+          <div class="file-pages" data-role="pages"></div>
+        </div>
+        <button class="circle transparent" data-role="up" data-i18n-title="files.moveUp"><i>arrow_upward</i></button>
+        <button class="circle transparent" data-role="down" data-i18n-title="files.moveDown"><i>arrow_downward</i></button>
+        <button class="circle transparent" data-role="delete" data-i18n-title="files.delete"><i>delete</i></button>
+      </div>
+      <div class="field label border small range-field">
+        <input type="text" data-role="range" placeholder=" " autocomplete="off" spellcheck="false">
+        <label data-i18n="files.range"></label>
+        <output data-role="range-help" data-i18n="files.rangeHint"></output>
+      </div>
+      <div class="image-controls" data-role="image-controls" hidden>
+        <div class="field label suffix border small no-margin placement-field">
+          <select data-role="placement">
+            <option value="fit" data-i18n="placement.fit"></option>
+            <option value="fill" data-i18n="placement.fill"></option>
+            <option value="stretch" data-i18n="placement.stretch"></option>
+            <option value="actual" data-i18n="placement.actual"></option>
+            <option value="width" data-i18n="placement.width"></option>
+          </select>
+          <label data-i18n="image.placement"></label>
+          <i>arrow_drop_down</i>
+        </div>
+        <div class="field label suffix border small no-margin" data-role="position-field">
+          <select data-role="position">
+            <option value="center" data-i18n="position.center"></option>
+            <option value="top-left" data-i18n="position.top-left"></option>
+          </select>
+          <label data-i18n="image.position"></label>
+          <i>arrow_drop_down</i>
+        </div>
+        <div class="field label border small no-margin" data-role="width-field" hidden>
+          <input type="number" data-role="width" min="10" max="1000" step="1" inputmode="numeric" placeholder=" ">
+          <label data-i18n="image.width"></label>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <template id="history-entry-template">
+    <article class="history-entry border round no-elevate">
+      <div class="history-entry-head">
+        <div class="max">
+          <div class="history-date" data-role="date"></div>
+          <div class="history-meta" data-role="printer"></div>
+          <div class="history-meta" data-role="requester"></div>
+        </div>
+        <button class="circle transparent" data-role="delete" data-i18n-title="history.delete"><i>delete</i></button>
+      </div>
+      <p class="history-meta" data-role="summary"></p>
+      <p class="history-meta" data-role="reprint-of" hidden></p>
+      <h3 class="history-section" data-i18n="history.jobs"></h3>
+      <ul class="history-rows" data-role="jobs"></ul>
+      <h3 class="history-section" data-i18n="history.originals"></h3>
+      <ul class="history-rows" data-role="files"></ul>
+      <nav class="right-align">
+        <button data-role="reprint"><i>replay</i><span data-i18n="history.reprint"></span></button>
+      </nav>
+    </article>
+  </template>
+
+  <template id="scan-entry-template">
+    <article class="scan-entry border round no-elevate no-margin">
+      <div class="scan-entry-image">
+        <img data-role="thumb" alt="" loading="lazy">
+        <i class="extra" data-role="icon" hidden>description</i>
+      </div>
+      <div class="scan-entry-body">
+        <div class="scan-entry-name" data-role="name"></div>
+        <div class="history-meta" data-role="date"></div>
+        <div class="history-meta" data-role="details"></div>
+      </div>
+      <nav class="scan-entry-actions no-margin">
+        <a class="button circle transparent" data-role="download" data-i18n-title="scans.download"><i>download</i></a>
+        <button class="circle transparent" data-role="rename" data-i18n-title="scans.rename"><i>edit</i></button>
+        <button class="circle transparent" data-role="delete" data-i18n-title="scans.delete"><i>delete</i></button>
+        <button class="small" data-role="print" hidden><i>print</i><span data-i18n="scans.print"></span></button>
+      </nav>
+    </article>
+  </template>
+</body>
+</html>

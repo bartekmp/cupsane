@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cupsane-scan
+  labels:
+    app: cupsane-scan
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cupsane-scan
+  template:
+    metadata:
+      labels:
+        app: cupsane-scan
+    spec:
+      # Host network like compose: saned opens a random data port per scan.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # Pin to the node the USB scanner is attached to.
+      nodeSelector:
+        kubernetes.io/hostname: workstation
+      containers:
+        - name: cupsane-scan
+          image: bartekmp/cupsane-scan:latest
+          securityContext:
+            privileged: true
+          env:
+            - name: SANE_FORCE_HPAIO_ONLY
+              value: "1"
+          ports:
+            - containerPort: 6566
+              name: saned
+          volumeMounts:
+            - name: dbus-run
+              mountPath: /var/run/dbus
+            - name: usb-bus
+              mountPath: /dev/bus/usb
+          readinessProbe:
+            exec:
+              command: ["pgrep", "saned"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pgrep", "saned"]
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: dbus-run
+          hostPath:
+            path: /var/run/dbus
+        - name: usb-bus
+          hostPath:
+            path: /dev/bus/usb
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cupsane-scan
+  labels:
+    app: cupsane-scan
+spec:
+  selector:
+    app: cupsane-scan
+  ports:
+    - name: saned
+      port: 6566
+      targetPort: 6566

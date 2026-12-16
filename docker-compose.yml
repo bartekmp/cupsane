@@ -1,17 +1,54 @@
 services:
-  cupsd:
-    image: bartekmp/cupsane:latest
-    container_name: cupsane
+  print:
+    profiles: [print]
+    build: ./print
+    image: bartekmp/cupsane-print:latest
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+      - ./storage/cups-config:/etc/cups
+      - ./storage/cups-cache:/var/cache/cups
+      - ./storage/cups-spool:/var/spool/cups
+    environment:
+      - TZ=Europe/Warsaw
+
+  scan:
+    profiles: [scan]
+    build: ./scan
+    image: bartekmp/cupsane-scan:latest
     privileged: true
     network_mode: host
     restart: unless-stopped
     volumes:
       - /var/run/dbus:/var/run/dbus
       - /dev/bus/usb:/dev/bus/usb
-      - ./storage/cups-config:/etc/cups
-      - ./storage/cups-cache:/var/cache/cups
-      - ./storage/cups-spool:/var/spool/cups
-      - ./storage/scans:/var/lib/scanservjs/output
     environment:
       - TZ=Europe/Warsaw
       - SANE_FORCE_HPAIO_ONLY=1
+
+  webapp:
+    profiles: [webapp]
+    build: ./webapp
+    image: bartekmp/cupsane-webapp:latest
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - webapp-data:/data
+      - webapp-history:/history
+      - webapp-scans:/scans
+    environment:
+      - TZ=Europe/Warsaw
+      - PORT=8633
+      - CUPS_SERVER=localhost:631
+      - RETENTION_HOURS=72
+      - MAX_UPLOAD_MB=50
+      - HISTORY_DIR=/history
+      - MODULES=print,scan
+      - SANE_HOST=localhost
+      - SCANS_DIR=/scans
+
+volumes:
+  webapp-data:
+  webapp-history:
+  webapp-scans:

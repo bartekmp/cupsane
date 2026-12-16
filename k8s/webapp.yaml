@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cupsane-webapp
+  labels:
+    app: cupsane-webapp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cupsane-webapp
+  template:
+    metadata:
+      labels:
+        app: cupsane-webapp
+    spec:
+      # Share the host network with saned (scan), like compose; keep cluster DNS for cupsane-print.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # Same node as cupsane-scan.
+      nodeSelector:
+        kubernetes.io/hostname: workstation
+      containers:
+        - name: cupsane-webapp
+          image: bartekmp/cupsane-webapp:latest
+          env:
+            - name: TZ
+              value: Europe/Warsaw
+            - name: CUPS_SERVER
+              value: cupsane-print:8631
+            - name: RETENTION_HOURS
+              value: "72"
+            - name: MAX_UPLOAD_MB
+              value: "50"
+            - name: HISTORY_DIR
+              value: /history
+            - name: MODULES
+              value: print,scan
+            - name: SANE_HOST
+              value: localhost
+            - name: SCANS_DIR
+              value: /scans
+          ports:
+            - containerPort: 8633
+              hostPort: 8633
+              name: http
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: history
+              mountPath: /history
+            - name: scans
+              mountPath: /scans
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8633
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8633
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              # A 600 dpi page decodes to ~100 MB of pixels; scan renders need headroom.
+              memory: 2Gi
+      volumes:
+        # Must be writable by uid 1000: sudo chown 1000:1000 /opt/webapp-data
+        - name: data
+          hostPath:
+            path: /opt/webapp-data
+            type: DirectoryOrCreate
+        # Must be writable by uid 1000: sudo chown 1000:1000 /opt/webapp-history
+        - name: history
+          hostPath:
+            path: /opt/webapp-history
+            type: DirectoryOrCreate
+          # Or put it on a NAS (export must be writable by uid 1000):
+          # nfs:
+          #   server: nas.local
+          #   path: /export/webapp-history
+        # Must be writable by uid 1000: sudo chown 1000:1000 /opt/webapp-scans
+        - name: scans
+          hostPath:
+            path: /opt/webapp-scans
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cupsane-webapp
+  labels:
+    app: cupsane-webapp
+spec:
+  selector:
+    app: cupsane-webapp
+  ports:
+    - name: http
+      port: 8633
+      targetPort: 8633

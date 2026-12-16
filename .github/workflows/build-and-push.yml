@@ -12,10 +12,6 @@ on:
       - main
   workflow_dispatch:
 
-env:
-  DOCKERHUB_REPO: bartekmp/cupsane
-  GHCR_REPO: ghcr.io/${{ github.repository_owner }}/cupsane
-
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -47,6 +43,13 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [print, scan, webapp]
+    env:
+      DOCKERHUB_REPO: bartekmp/cupsane-${{ matrix.component }}
+      GHCR_REPO: ghcr.io/${{ github.repository_owner }}/cupsane-${{ matrix.component }}
 
     steps:
       - name: Checkout repository
@@ -81,13 +84,49 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ needs.version.outputs.new_version }},enable=${{ github.event_name != 'pull_request' }}
 
+      - name: Run webapp tests
+        if: matrix.component == 'webapp'
+        uses: docker/build-push-action@v7
+        with:
+          context: webapp
+          target: test
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ matrix.component }}
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Extract metadata for Docker (OCR)
+        if: matrix.component == 'webapp' && github.event_name != 'pull_request'
+        id: meta-ocr
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.DOCKERHUB_REPO }}
+            ${{ env.GHCR_REPO }}
+          tags: |
+            type=raw,value=ocr,enable={{is_default_branch}}
+            type=raw,value=${{ needs.version.outputs.new_version }}-ocr,enable=${{ github.event_name != 'pull_request' }}
+
+      - name: Build and push (OCR)
+        if: matrix.component == 'webapp' && github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: webapp
+          build-args: WITH_OCR=1
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta-ocr.outputs.tags }}
+          labels: ${{ steps.meta-ocr.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.component }}-ocr
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}-ocr

@@ -1,0 +1,698 @@
+/* Layout and small tweaks on top of Beer CSS. Breakpoint: 900px. */
+
+[hidden] {
+  display: none !important;
+}
+
+.top-bar {
+  padding-block: 0.25rem;
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.layout {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  /* room for the floating Print button */
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 1600px;
+  margin-inline: auto;
+}
+
+.panel {
+  margin: 0;
+}
+
+.panel > h2 {
+  margin-block: 0 1rem;
+  font-size: 1.375rem;
+}
+
+/* ---------- files ---------- */
+
+.upload-button {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin: 0 0 1rem;
+}
+
+/* Beer CSS overlays the file input invisibly on the button, so it stays
+   clickable and keyboard-focusable; show where focus is. */
+.upload-button:focus-within {
+  outline: 0.125rem solid var(--primary);
+  outline-offset: 0.125rem;
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-item {
+  border-radius: 0;
+  padding-block: 0.5rem;
+  border-block-end: 0.0625rem solid var(--outline-variant);
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* MD3 minimum touch target */
+.file-row > button {
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0;
+}
+
+.file-meta {
+  min-inline-size: 0;
+}
+
+.file-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.file-pages {
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+.range-field {
+  margin-block: 0.5rem 1.5rem;
+}
+
+.files-empty,
+.preview-empty,
+.no-printers {
+  color: var(--on-surface-variant);
+}
+
+.no-printers {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 3rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.toggle-row > .max {
+  flex: 1;
+}
+
+.drop-hint {
+  display: none;
+}
+
+.panel.dragging {
+  outline: 0.125rem dashed var(--primary);
+  outline-offset: -0.5rem;
+}
+
+.panel.dragging .drop-hint {
+  display: block;
+  padding: 1rem;
+  text-align: center;
+  color: var(--primary);
+  font-weight: 500;
+}
+
+/* ---------- preview ---------- */
+
+.preview-pages figure {
+  margin: 0 0 1rem;
+}
+
+.preview-pages canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background: #fff;
+  border-radius: 0;
+  box-shadow: var(--elevate1);
+}
+
+.preview-pages figcaption {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--on-surface-variant);
+  padding-block-start: 0.25rem;
+}
+
+.preview-pages.grayscale canvas {
+  filter: grayscale(1);
+}
+
+.preview-pages.stale {
+  opacity: 0.4;
+}
+
+/* ---------- print button & snackbar ---------- */
+
+.print-button {
+  position: fixed;
+  z-index: 20;
+  inset-inline-end: 1.5rem;
+  inset-block-end: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+.snackbar {
+  inset-block-end: calc(6rem + env(safe-area-inset-bottom));
+}
+
+/* ---------- history ---------- */
+
+.history-view {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 1600px;
+  margin-inline: auto;
+  padding: 1rem;
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+
+.history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.history-header > h2 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.history-header > .max {
+  flex: 1;
+}
+
+.history-empty,
+.history-meta,
+.history-status-message {
+  color: var(--on-surface-variant);
+}
+
+.history-meta {
+  font-size: 0.875rem;
+}
+
+.history-entry {
+  margin: 0 0 1rem;
+  padding: 1rem;
+}
+
+.history-entry-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.history-entry-head > .max {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.history-date {
+  font-weight: 500;
+}
+
+.history-entry p {
+  margin-block: 0.5rem 0;
+}
+
+.history-section {
+  margin-block: 1rem 0.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.history-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 3rem;
+  border-block-end: 0.0625rem solid var(--outline-variant);
+}
+
+.history-row-label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-status-message {
+  font-size: 0.75rem;
+}
+
+/* ---------- scan ---------- */
+
+/* A plain div like #printer-options: without the margin the first field's
+   label overlaps the scanner row above. */
+#scan-option-fields {
+  margin-block-start: 1rem;
+}
+
+#scan-area-size {
+  color: var(--on-surface-variant);
+}
+
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+
+.scan-actions > button {
+  flex: 1 1 8rem;
+  margin: 0;
+}
+
+.scan-hint {
+  margin-block: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+/* The bed keeps the scanner's aspect ratio (set from JS), with or without a preview image. */
+.scan-bed {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  background: var(--surface-container-highest);
+  outline: 0.0625rem solid var(--outline-variant);
+  /* drawing on it must not scroll the page on touch screens */
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  border-radius: 0;
+}
+
+.scan-bed > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+/* A rectangle placed in % of its parent (draw-rect.js); the outside is dimmed. */
+.scan-rect {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0.125rem solid var(--primary);
+  border-radius: 0;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.scan-area-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 0.5rem;
+  margin-block: 1.5rem 0;
+}
+
+.scan-area-fields > .field {
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+/* ---------- scan pages ---------- */
+
+.scan-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: 0.75rem;
+}
+
+.scan-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  outline: 0.125rem solid transparent;
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+.scan-thumb > img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.scan-thumb.selected {
+  outline-color: var(--primary);
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.scan-editor {
+  border-radius: 0;
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 0.0625rem solid var(--outline-variant);
+}
+
+.scan-tools,
+.scan-crop-bar,
+.scan-editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: 0 0.5rem;
+}
+
+.scan-tools > button {
+  inline-size: 3rem;
+  block-size: 3rem;
+  margin: 0;
+}
+
+.scan-tools .rotate-90 {
+  transform: rotate(90deg);
+}
+
+.scan-crop-bar > .max {
+  flex: 1 1 10rem;
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+/* Sized by the image, so the crop layer covers exactly the page. */
+.scan-page-image {
+  position: relative;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto 1rem;
+  border-radius: 0;
+}
+
+.scan-page-image > img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 60vh;
+  border-radius: 0;
+  box-shadow: var(--elevate1);
+}
+
+.scan-crop-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.scan-level {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.scan-level > span {
+  flex: 0 0 6rem;
+}
+
+.scan-level > .slider {
+  flex: 1;
+  margin-inline: 0.5rem;
+}
+
+.scan-level > output {
+  flex: 0 0 2.5rem;
+  text-align: end;
+}
+
+.scan-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.scan-filters > .chip {
+  margin: 0;
+}
+
+.scan-filters > .chip:not(.fill) > i {
+  display: none;
+}
+
+/* ---------- scan save panel ---------- */
+
+.scan-save {
+  border-radius: 0;
+  margin-block-start: 1rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 0.0625rem solid var(--outline-variant);
+}
+
+.scan-save-fields {
+  display: grid;
+  /* two columns in the laptop's Pages column, one on a phone */
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  /* row gap leaves room for the floating label of the second row */
+  gap: 1.25rem 0.5rem;
+  margin-block: 1.25rem 0.5rem;
+}
+
+.scan-save-fields > .field {
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+/* The name takes the whole row; so does the format when there is no quality. */
+.scan-save-fields > .scan-save-name,
+.scan-save-fields > .field:first-child:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+
+/* ---------- scans library ---------- */
+
+.scans-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.scan-entry {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem;
+}
+
+.scan-entry-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.5rem;
+  background: var(--surface-container);
+  overflow: hidden;
+}
+
+.scan-entry-image > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.scan-entry-image > i {
+  color: var(--on-surface-variant);
+}
+
+.scan-entry-body {
+  flex: 1;
+  margin-block: 0.5rem;
+}
+
+.scan-entry-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.scan-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.scan-entry-actions > [data-role="print"] {
+  margin-inline-start: auto;
+}
+
+/* ---------- laptop: three columns ---------- */
+
+@media (min-width: 900px) {
+  .mobile-tabs,
+  .module-switch {
+    display: none;
+  }
+
+  .layout {
+    grid-template-columns: minmax(18rem, 1fr) minmax(16rem, 0.8fr) minmax(0, 1.4fr);
+    align-items: start;
+  }
+
+  .panel[data-panel="preview"] {
+    position: sticky;
+    inset-block-start: 1rem;
+    max-block-size: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* ---------- phone: one panel at a time ---------- */
+
+@media (max-width: 899.98px) {
+  .top-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+  }
+
+  .layout,
+  .history-view {
+    padding-inline: 0.5rem;
+  }
+
+  .view-switch {
+    display: none;
+  }
+
+  /* Four tabs must fit at 360 px: icon above a small label, equal widths. */
+  .mobile-tabs > a {
+    flex: 1 1 0;
+    flex-direction: column;
+    min-inline-size: 0;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  .mobile-tabs > a > span {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .layout > .panel {
+    display: none;
+  }
+
+  .layout[data-tab="files"] > [data-panel="files"],
+  .layout[data-tab="settings"] > [data-panel="settings"],
+  .layout[data-tab="preview"] > [data-panel="preview"],
+  .layout[data-tab="pages"] > [data-panel="pages"] {
+    display: block;
+  }
+
+  /* Print / Scan switch above the module's tab bar */
+  .top-bar > .module-switch {
+    display: flex;
+    min-block-size: auto;
+    margin: 0.25rem 0.5rem 0;
+  }
+
+  .module-switch > button {
+    flex: 1 1 0;
+  }
+
+  /* full-width sticky Print button, easy to hit with a thumb */
+  .print-button {
+    inset-inline: 1rem;
+    inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+.printer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.printer-row > .field {
+  flex: 1;
+}
+
+#rename-dialog {
+  inline-size: min(28rem, calc(100vw - 2rem));
+}
+
+#rename-dialog::backdrop {
+  background: rgb(0 0 0 / 0.32);
+}
+
+.clear-files {
+  margin: 0.5rem 0 0;
+}
+
+.image-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  /* row gap leaves room for the floating label of the second row */
+  gap: 1rem 0.5rem;
+  margin-block: 1rem 0.5rem;
+}
+
+.image-controls > .placement-field {
+  grid-column: 1 / -1;
+}
+
+/* Position takes the whole row when the width input is hidden. */
+.image-controls:has(> [data-role="width-field"][hidden]) > [data-role="position-field"] {
+  grid-column: 1 / -1;
+}
+
+/* #printer-options is a plain div, so Beer CSS adds no top margin to its
+   first field; without it the field's label overlaps the field above. */
+#printer-options > .field:first-child {
+  margin-block-start: 1rem;
+}
+
+#confirm-dialog,
+#scan-rename-dialog {
+  inline-size: min(28rem, calc(100vw - 2rem));
+}
+
+#confirm-dialog::backdrop,
+#scan-rename-dialog::backdrop {
+  background: rgb(0 0 0 / 0.32);
+}

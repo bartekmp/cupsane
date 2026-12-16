@@ -1,51 +1,40 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: cupsane
+  name: cupsane-print
   labels:
-    app: cupsane
+    app: cupsane-print
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: cupsane
+      app: cupsane-print
   template:
     metadata:
       labels:
-        app: cupsane
+        app: cupsane-print
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: workstation
       containers:
-        - name: cupsane
-          image: bartekmp/cupsane:latest
-          securityContext:
-            privileged: true
-            allowPrivilegeEscalation: true
-          env:
-            - name: SANE_FORCE_HPAIO_ONLY
-              value: "1"
+        - name: cupsane-print
+          image: bartekmp/cupsane-print:latest
+          # USB printers: uncomment this and the usb-bus volume/volumeMount below.
+          # securityContext:
+          #   privileged: true
           ports:
             - containerPort: 631
               hostPort: 8631
               name: ipp
-            - containerPort: 6566
-              hostPort: 6566
-              name: saned
-            - containerPort: 8081
-              hostPort: 8632
-              name: scanweb
           volumeMounts:
             - name: dbus-run
               mountPath: /var/run/dbus
-            - name: usb-bus
-              mountPath: /dev/bus/usb
             - name: cups-config
               mountPath: /etc/cups
             - name: cups-cache
               mountPath: /var/cache/cups
             - name: cups-spool
               mountPath: /var/spool/cups
+            # - name: usb-bus
+            #   mountPath: /dev/bus/usb
           readinessProbe:
             httpGet:
               path: /
@@ -60,8 +49,8 @@ spec:
             periodSeconds: 30
           resources:
             requests:
-              cpu: 250m
-              memory: 256Mi
+              cpu: 100m
+              memory: 128Mi
             limits:
               cpu: 500m
               memory: 512Mi
@@ -69,9 +58,6 @@ spec:
         - name: dbus-run
           hostPath:
             path: /var/run/dbus
-        - name: usb-bus
-          hostPath:
-            path: /dev/bus/usb
         - name: cups-config
           hostPath:
             path: /opt/cupsd-data/config
@@ -81,20 +67,20 @@ spec:
         - name: cups-spool
           hostPath:
             path: /opt/cupsd-data/spool
+        # - name: usb-bus
+        #   hostPath:
+        #     path: /dev/bus/usb
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: cupsane
+  name: cupsane-print
   labels:
-    app: cupsane
+    app: cupsane-print
 spec:
   selector:
-    app: cupsane
+    app: cupsane-print
   ports:
     - name: ipp
       port: 8631
       targetPort: 631
-    - name: scanweb
-      port: 8632
-      targetPort: 8081

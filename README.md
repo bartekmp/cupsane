@@ -27,7 +27,7 @@ All services use host networking. Pick profiles:
 docker compose --profile print up -d                                     # print only
 docker compose --profile scan up -d                                      # scan only
 docker compose --profile print --profile webapp up -d                  # print + web UI
-docker compose --profile print --profile scan --profile webapp up -d   # everything
+docker compose --profile all up -d                                       # everything
 ```
 
 - CUPS: `http://<host>:631`

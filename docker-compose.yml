@@ -1,6 +1,6 @@
 services:
   print:
-    profiles: [print]
+    profiles: [print, all]
     build: ./print
     image: bartekmp/cupsane-print:latest
     network_mode: host
@@ -14,7 +14,7 @@ services:
       - TZ=Europe/Warsaw
 
   scan:
-    profiles: [scan]
+    profiles: [scan, all]
     build: ./scan
     image: bartekmp/cupsane-scan:latest
     privileged: true
@@ -28,7 +28,7 @@ services:
       - SANE_FORCE_HPAIO_ONLY=1
 
   webapp:
-    profiles: [webapp]
+    profiles: [webapp, all]
     build: ./webapp
     image: bartekmp/cupsane-webapp:latest
     network_mode: host

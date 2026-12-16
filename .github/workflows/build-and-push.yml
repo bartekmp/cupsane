@@ -18,7 +18,6 @@ jobs:
     if: github.event_name != 'pull_request'
     outputs:
       new_tag: ${{ steps.tag.outputs.new_tag }}
-      new_version: ${{ steps.tag.outputs.new_version }}
     permissions:
       contents: write
     steps:
@@ -82,7 +81,7 @@ jobs:
             ${{ env.GHCR_REPO }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=${{ needs.version.outputs.new_version }},enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ needs.version.outputs.new_tag }},enable=${{ github.event_name != 'pull_request' }}
 
       - name: Run webapp tests
         if: matrix.component == 'webapp'
@@ -116,7 +115,7 @@ jobs:
             ${{ env.GHCR_REPO }}
           tags: |
             type=raw,value=ocr,enable={{is_default_branch}}
-            type=raw,value=${{ needs.version.outputs.new_version }}-ocr,enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ needs.version.outputs.new_tag }}-ocr,enable=${{ github.event_name != 'pull_request' }}
 
       - name: Build and push (OCR)
         if: matrix.component == 'webapp' && github.event_name != 'pull_request'

@@ -110,3 +110,73 @@ export function rectFromPoints(a, b) {
   const bottom = clamp01(Math.max(a.y, b.y));
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
+
+// A selection never gets thinner than this (fraction of the image).
+const MIN_RECT_SIZE = 0.02;
+
+// What a pointer is over on a selection: a corner ('nw', 'ne', 'sw', 'se'), an edge
+// ('n', 's', 'w', 'e'), the inside ('move') or nothing (null). `tolerance` is the
+// reach of the edges and corners as { x, y } fractions.
+export function hitTestRect(rect, point, tolerance) {
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  const toLeft = Math.abs(point.x - rect.x);
+  const toRight = Math.abs(point.x - right);
+  const toTop = Math.abs(point.y - rect.y);
+  const toBottom = Math.abs(point.y - bottom);
+
+  const nearby = point.x >= rect.x - tolerance.x && point.x <= right + tolerance.x
+    && point.y >= rect.y - tolerance.y && point.y <= bottom + tolerance.y;
+  if (!nearby) {
+    return null;
+  }
+
+  let handle = '';
+  if (toTop <= tolerance.y && toTop <= toBottom) {
+    handle += 'n';
+  } else if (toBottom <= tolerance.y) {
+    handle += 's';
+  }
+  if (toLeft <= tolerance.x && toLeft <= toRight) {
+    handle += 'w';
+  } else if (toRight <= tolerance.x) {
+    handle += 'e';
+  }
+  return handle || 'move';
+}
+
+// The selection shifted by (dx, dy), kept on the image.
+export function moveRect(rect, dx, dy) {
+  return {
+    x: Math.min(1 - rect.width, Math.max(0, rect.x + dx)),
+    y: Math.min(1 - rect.height, Math.max(0, rect.y + dy)),
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+// The selection with the edges named by `handle` dragged to `point`; the others stay.
+export function resizeRect(rect, handle, point) {
+  let left = rect.x;
+  let right = rect.x + rect.width;
+  let top = rect.y;
+  let bottom = rect.y + rect.height;
+
+  if (handle.includes('w')) {
+    left = clamp(point.x, 0, right - MIN_RECT_SIZE);
+  }
+  if (handle.includes('e')) {
+    right = clamp(point.x, left + MIN_RECT_SIZE, 1);
+  }
+  if (handle.includes('n')) {
+    top = clamp(point.y, 0, bottom - MIN_RECT_SIZE);
+  }
+  if (handle.includes('s')) {
+    bottom = clamp(point.y, top + MIN_RECT_SIZE, 1);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}

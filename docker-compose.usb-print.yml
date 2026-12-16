@@ -1,7 +1,0 @@
-# Opt-in USB printing for the print service:
-#   docker compose -f docker-compose.yml -f docker-compose.usb-print.yml --profile print up -d
-services:
-  print:
-    privileged: true
-    volumes:
-      - /dev/bus/usb:/dev/bus/usb

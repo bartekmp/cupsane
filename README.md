@@ -55,10 +55,10 @@ docker compose exec print lpadmin -p <name> -E -v ipp://<printer-ip>/ipp/print -
 
 ## USB printers
 
-`print` runs unprivileged without USB by default. Opt in with the override:
+`print` runs unprivileged by default, so it only sees network printers. For a USB printer, set `PRINT_USB=true` (in the shell or a `.env` file next to `docker-compose.yml`):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.usb-print.yml --profile print up -d
+PRINT_USB=true docker compose --profile print up -d
 docker compose exec print lpinfo -v | grep usb
 ```
 

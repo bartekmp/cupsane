@@ -5,8 +5,11 @@ services:
     image: bartekmp/cupsane-print:latest
     network_mode: host
     restart: unless-stopped
+    # USB printers need privileged mode: set PRINT_USB=true (shell or .env file).
+    privileged: ${PRINT_USB:-false}
     volumes:
       - /var/run/dbus:/var/run/dbus
+      - /dev/bus/usb:/dev/bus/usb
       - ./storage/cups-config:/etc/cups
       - ./storage/cups-cache:/var/cache/cups
       - ./storage/cups-spool:/var/spool/cups

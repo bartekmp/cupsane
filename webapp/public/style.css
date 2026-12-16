@@ -762,6 +762,14 @@
   background: rgb(0 0 0 / 0.32);
 }
 
+/* beercss hides every dialog backdrop (and its clicks) unless the dialog is a popover. */
+#confirm-dialog[open]::backdrop,
+#scan-rename-dialog[open]::backdrop,
+#scan-viewer[open]::backdrop {
+  opacity: 1;
+  visibility: visible;
+}
+
 /* ---------- scan viewer (Scans library) ---------- */
 
 #scan-viewer {

@@ -75,6 +75,7 @@ export function runCommand(server, cmd, args, { input, timeoutMs = RUN_TIMEOUT_M
       // C locale keeps CLI output in English, which the parsers below rely on.
       env: { ...process.env, CUPS_SERVER: server, LANG: 'C', LC_ALL: 'C' },
       timeout: timeoutMs,
+      killSignal: 'SIGKILL', // ipptool defers SIGTERM until its connect attempt ends
     });
 
     let stdout = '';

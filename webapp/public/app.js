@@ -569,7 +569,7 @@ async function removeSelectedPrinter() {
 
 function bindPrinterManagement() {
   initPrinterWizard({
-    showError,
+    errorText,
     onChange: async (selectName) => {
       await loadPrinters(selectName);
       showSnackbar(t('printer.add.done'));

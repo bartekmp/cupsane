@@ -2,12 +2,12 @@
 // Network printer: probe an address, then add the queue under a chosen name.
 // USB printer: pick one from the server's list, then add it the same way.
 
-import { t } from './i18n.js';
+import { t, has } from './i18n.js';
 import * as api from './api.js';
 
 const UNREACHABLE_PREFIX = 'Cannot reach a printer';
 
-let showError;
+let errorText;
 let onChange;
 let uri = '';
 let busy = false;
@@ -22,11 +22,18 @@ export function suggestNameFromLabel(label) {
     .replace(/^[-.]+/, '');
 }
 
-function probeErrorText(err) {
+// Translated text for known error codes, the server message for unknown ones.
+function wizardErrorText(err) {
   if (err.code === 'cups_error' && err.message.startsWith(UNREACHABLE_PREFIX)) {
     return t('printer.add.unreachable');
   }
-  return err.message;
+  return has(`error.${err.code}`) ? errorText(err) : err.message;
+}
+
+function setNameError(text) {
+  $('wizard-name-error').textContent = text;
+  $('wizard-name-error').hidden = text === '';
+  $('wizard-name-field').classList.toggle('invalid', text !== '');
 }
 
 function setBusy(value) {
@@ -67,6 +74,7 @@ function resetDialog() {
   $('wizard-progress-text').hidden = true;
   $('wizard-find').disabled = false;
   setAddressError('');
+  setNameError('');
   updateAddButton();
 }
 
@@ -76,6 +84,7 @@ async function findPrinter() {
     return;
   }
   setAddressError('');
+  setNameError('');
   $('wizard-selection').hidden = true;
   uri = '';
   setBusy(true);
@@ -83,7 +92,7 @@ async function findPrinter() {
     const found = await api.probePrinter(address);
     showSelection({ selectedUri: found.uri, model: found.model, name: found.suggestedName });
   } catch (err) {
-    setAddressError(probeErrorText(err));
+    setAddressError(wizardErrorText(err));
   } finally {
     setBusy(false);
   }
@@ -98,6 +107,7 @@ function renderUsbPrinters(printers) {
     button.textContent = printer.label;
     button.addEventListener('click', () => {
       setAddressError('');
+      setNameError('');
       showSelection({
         selectedUri: printer.uri,
         model: printer.label,
@@ -122,13 +132,14 @@ async function addPrinter() {
   if ($('wizard-add').disabled) {
     return;
   }
+  setNameError('');
   setBusy(true);
   try {
     const added = await api.addPrinter($('wizard-name').value.trim(), uri);
     $('add-printer-dialog').close();
     onChange(added.name);
   } catch (err) {
-    showError(err);
+    setNameError(wizardErrorText(err));
   } finally {
     setBusy(false);
   }
@@ -143,8 +154,8 @@ function pressedEnter(handler) {
   };
 }
 
-export function initPrinterWizard({ showError: showErrorFn, onChange: onChangeFn }) {
-  showError = showErrorFn;
+export function initPrinterWizard({ errorText: errorTextFn, onChange: onChangeFn }) {
+  errorText = errorTextFn;
   onChange = onChangeFn;
 
   const dialog = $('add-printer-dialog');
@@ -157,7 +168,10 @@ export function initPrinterWizard({ showError: showErrorFn, onChange: onChangeFn
     setAddressError('');
   });
   $('wizard-name').addEventListener('keydown', pressedEnter(addPrinter));
-  $('wizard-name').addEventListener('input', updateAddButton);
+  $('wizard-name').addEventListener('input', () => {
+    setNameError('');
+    updateAddButton();
+  });
 }
 
 export function openPrinterWizard() {

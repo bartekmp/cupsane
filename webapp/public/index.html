@@ -426,9 +426,10 @@
       </section>
       <section id="wizard-selection" hidden>
         <p><span data-i18n="printer.add.model"></span> <strong id="wizard-model"></strong></p>
-        <div class="field label border">
+        <div class="field label border" id="wizard-name-field">
           <input id="wizard-name" maxlength="127" placeholder=" " autocomplete="off" spellcheck="false">
           <label data-i18n="printer.add.name"></label>
+          <output class="invalid" id="wizard-name-error" hidden></output>
           <span class="helper" data-i18n="printer.add.nameHint"></span>
         </div>
       </section>

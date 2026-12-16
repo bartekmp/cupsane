@@ -299,15 +299,15 @@ test('mapJobState maps every IPP job state, named and numeric', () => {
 test('mapJobState prefers the printer message, then shows reasons', () => {
   assert.deepEqual(
     mapJobState('processing-stopped', ['media-empty'], 'Out of paper'),
-    { state: 'failed', message: 'Out of paper' },
+    { state: 'failed', message: 'Out of paper', pagesDone: null },
   );
   assert.deepEqual(
     mapJobState('aborted', ['none', 'document-format-error', 'job-incoming'], ''),
-    { state: 'failed', message: 'document-format-error, job-incoming' },
+    { state: 'failed', message: 'document-format-error, job-incoming', pagesDone: null },
   );
   assert.deepEqual(
     mapJobState('completed', ['job-completed-successfully'], ''),
-    { state: 'done', message: '' },
+    { state: 'done', message: '', pagesDone: null },
   );
 });
 
@@ -320,9 +320,27 @@ test('parseJobStates reads ipptool CSV', () => {
   ].join('\n');
   const states = parseJobStates(csv);
   assert.deepEqual([...states.entries()], [
-    ['ProbePDF-1', { state: 'done', message: '' }],
-    ['Office-12', { state: 'failed', message: 'Out of paper, tray 1' }],
+    ['ProbePDF-1', { state: 'done', message: '', pagesDone: null }],
+    ['Office-12', { state: 'failed', message: 'Out of paper, tray 1', pagesDone: null }],
   ]);
+});
+
+test('parseJobStates reads pages done, or null when the column is empty or missing', () => {
+  const csv = [
+    'job-id,job-state,job-state-reasons,job-printer-state-message,job-printer-uri,job-impressions-completed',
+    '1,processing,none,,ipp://localhost:631/printers/Office,3',
+    '2,pending,none,,ipp://localhost:631/printers/Office,',
+    '',
+  ].join('\n');
+  const states = parseJobStates(csv);
+  assert.equal(states.get('Office-1').pagesDone, 3);
+  assert.equal(states.get('Office-2').pagesDone, null);
+
+  const noColumn = [
+    'job-id,job-state,job-state-reasons,job-printer-state-message,job-printer-uri',
+    '5,processing,none,,ipp://localhost:631/printers/Office',
+  ].join('\n');
+  assert.equal(parseJobStates(noColumn).get('Office-5').pagesDone, null);
 });
 
 test('parseJobStates returns an empty map for header-only output', () => {
@@ -342,7 +360,7 @@ test('getJobStates calls ipptool against the server root', async () => {
   });
   const cups = createCups({ server: 'h:631', run });
   const states = await cups.getJobStates();
-  assert.deepEqual(states.get('Office-7'), { state: 'queued', message: '' });
+  assert.deepEqual(states.get('Office-7'), { state: 'queued', message: '', pagesDone: null });
 });
 
 test('getJobStates rejects with CupsError when ipptool fails', async () => {

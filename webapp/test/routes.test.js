@@ -36,7 +36,7 @@ function fakeCups() {
       return { jobId: `${name}-${calls.length}` };
     },
     async getJobStates() {
-      return new Map([['office-1', { state: 'printing', message: 'warming up' }]]);
+      return new Map([['office-1', { state: 'printing', message: 'warming up', pagesDone: 1 }]]);
     },
   };
 }
@@ -284,6 +284,21 @@ test('print with merge false prints each file separately', async () => {
   assert.equal(cups.calls.length, 2);
   assert.equal(cups.calls[0].copies, 2);
   assert.deepEqual(cups.calls[0].options, { Duplex: 'None' });
+});
+
+test('print reply names each job and gives its page count', async () => {
+  const { app } = await setup();
+  await uploadSample(app, 2);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/print',
+    payload: { printer: 'office', merge: false, copies: 1, options: {} },
+  });
+  const { jobs, jobIds } = res.json();
+  assert.deepEqual(jobs, [
+    { jobId: jobIds[0], name: 'sample.pdf', pageCount: 2 },
+    { jobId: jobIds[1], name: 'sample.pdf', pageCount: 2 },
+  ]);
 });
 
 test('preview with merge off ignores imagesPerSheet', async () => {
@@ -552,8 +567,8 @@ test('history status maps missing jobs to archived', async () => {
   const res = await app.inject('/api/history/status');
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.json(), {
-    'office-1': { state: 'printing', message: 'warming up' },
-    'office-2': { state: 'archived', message: '' },
+    'office-1': { state: 'printing', message: 'warming up', pagesDone: 1 },
+    'office-2': { state: 'archived', message: '', pagesDone: null },
   });
 });
 
@@ -705,7 +720,12 @@ test('print reports historyError when history cannot be written', async () => {
 
   const res = await print(app, { printer: 'office' });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { jobIds: ['office-1'], historyId: null, historyError: true });
+  assert.deepEqual(res.json(), {
+    jobIds: ['office-1'],
+    jobs: [{ jobId: 'office-1', name: 'sample.pdf, sample.pdf', pageCount: 4 }],
+    historyId: null,
+    historyError: true,
+  });
   assert.deepEqual(await queueIds(app), [a.id, b.id]);
 });
 

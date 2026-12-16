@@ -222,12 +222,18 @@ export function createCups({ server, run }) {
   };
 }
 
-export function mapJobState(state, reasons, message) {
+export function mapJobState(state, reasons, message, pagesDone = null) {
   const shownReasons = reasons.filter((reason) => !HIDDEN_REASONS.includes(reason));
   return {
     state: JOB_STATES[String(state)] ?? 'archived',
     message: message || shownReasons.join(', '),
+    pagesDone,
   };
+}
+
+// CUPS leaves the column empty (or absent) until it knows; that is "unknown", not 0 pages.
+function parsePagesDone(value) {
+  return /^\d+$/.test(value) ? Number(value) : null;
 }
 
 // Parses `ipptool -c` output of get-jobs.test: a header row, then one row per job.
@@ -243,7 +249,12 @@ export function parseJobStates(csv) {
     const reasons = job['job-state-reasons'].split(',').filter(Boolean);
     states.set(
       `${queue}-${job['job-id']}`,
-      mapJobState(job['job-state'], reasons, job['job-printer-state-message']),
+      mapJobState(
+        job['job-state'],
+        reasons,
+        job['job-printer-state-message'],
+        parsePagesDone(job['job-impressions-completed']),
+      ),
     );
   }
   return states;

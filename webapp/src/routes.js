@@ -211,6 +211,11 @@ function historyFilesAndJobs(accepted) {
 // The job(s) CUPS accepted did print, so a history error must not look like a failed print.
 function printReply(reply, { accepted, failure, historyId }) {
   const jobIds = accepted.map((job) => job.cupsJobId);
+  const jobs = accepted.map((job) => ({
+    jobId: job.cupsJobId,
+    name: job.files.map((file) => file.name).join(', '),
+    pageCount: job.pageCount,
+  }));
   if (failure) {
     // Report jobs that were already submitted, so a retry does not print them twice.
     let known = toErrorReply(failure);
@@ -222,9 +227,11 @@ function printReply(reply, { accepted, failure, historyId }) {
     return reply.code(known.status).send({ code: known.code, message, jobIds });
   }
   if (historyId === null) {
-    return { jobIds, historyId: null, historyError: true };
+    return {
+      jobIds, jobs, historyId: null, historyError: true,
+    };
   }
-  return { jobIds, historyId };
+  return { jobIds, jobs, historyId };
 }
 
 function sendDownload(reply, filePath, mime, filename) {
@@ -370,7 +377,7 @@ export function registerRoutes(app, config, {
     const result = {};
     for (const entry of entries) {
       for (const job of entry.jobs) {
-        result[job.cupsJobId] = states.get(job.cupsJobId) ?? { state: 'archived', message: '' };
+        result[job.cupsJobId] = states.get(job.cupsJobId) ?? { state: 'archived', message: '', pagesDone: null };
       }
     }
     return result;

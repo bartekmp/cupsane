@@ -179,6 +179,10 @@ export function scanFileUrl(id) {
   return `/api/scans/${encodeURIComponent(id)}/file`;
 }
 
+export function scanViewUrl(id) {
+  return `/api/scans/${encodeURIComponent(id)}/view`;
+}
+
 export function scanThumbnailUrl(id) {
   return `/api/scans/${encodeURIComponent(id)}/thumbnail`;
 }

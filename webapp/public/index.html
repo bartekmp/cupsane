@@ -410,6 +410,26 @@
     </form>
   </dialog>
 
+  <dialog id="scan-viewer" class="scan-viewer">
+    <header class="scan-viewer-bar">
+      <h5 id="scan-viewer-title" class="max"></h5>
+      <nav id="scan-viewer-pages-nav" class="no-margin" hidden>
+        <button class="circle transparent" id="scan-viewer-prev" data-i18n-title="scans.viewer.prev"><i>chevron_left</i></button>
+        <output id="scan-viewer-page"></output>
+        <button class="circle transparent" id="scan-viewer-next" data-i18n-title="scans.viewer.next"><i>chevron_right</i></button>
+      </nav>
+      <nav id="scan-viewer-zoom-nav" class="no-margin" hidden>
+        <button class="circle transparent" id="scan-viewer-zoom-out" data-i18n-title="scans.viewer.zoomOut"><i>remove</i></button>
+        <output id="scan-viewer-zoom"></output>
+        <button class="circle transparent" id="scan-viewer-zoom-in" data-i18n-title="scans.viewer.zoomIn"><i>add</i></button>
+        <button class="circle transparent" id="scan-viewer-zoom-fit" data-i18n-title="scans.viewer.zoomFit"><i>fit_width</i></button>
+      </nav>
+      <button class="circle transparent" id="scan-viewer-close" data-i18n-title="scans.viewer.close"><i>close</i></button>
+    </header>
+    <progress id="scan-viewer-progress" hidden></progress>
+    <div id="scan-viewer-body" class="scan-viewer-body"></div>
+  </dialog>
+
   <dialog id="confirm-dialog">
     <form method="dialog">
       <h5 id="confirm-title"></h5>
@@ -508,6 +528,7 @@
         <div class="history-meta" data-role="details"></div>
       </div>
       <nav class="scan-entry-actions no-margin">
+        <button class="circle transparent" data-role="view" data-i18n-title="scans.view"><i>visibility</i></button>
         <a class="button circle transparent" data-role="download" data-i18n-title="scans.download"><i>download</i></a>
         <button class="circle transparent" data-role="rename" data-i18n-title="scans.rename"><i>edit</i></button>
         <button class="circle transparent" data-role="delete" data-i18n-title="scans.delete"><i>delete</i></button>

@@ -263,5 +263,12 @@
   "scans.deleteText": "The file will be deleted.",
   "scans.deleteConfirm": "Delete",
   "scans.print": "Send to print",
-  "scans.printed": "Added to the print queue."
+  "scans.printed": "Added to the print queue.",
+  "scans.view": "Preview",
+  "scans.viewer.prev": "Previous page",
+  "scans.viewer.next": "Next page",
+  "scans.viewer.zoomIn": "Zoom in",
+  "scans.viewer.zoomOut": "Zoom out",
+  "scans.viewer.zoomFit": "Fit width",
+  "scans.viewer.close": "Close"
 }

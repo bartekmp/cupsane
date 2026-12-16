@@ -5,6 +5,7 @@ import { t, getLang, applyTranslations } from '../i18n.js';
 import * as api from '../api.js';
 import { confirmAction } from '../confirm.js';
 import { formatBytes } from '../format.js';
+import { openScanViewer, initScanViewer } from './scan-viewer.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -217,13 +218,28 @@ function bindRename() {
 
 // ---------- events ----------
 
+function viewEntry(id) {
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (entry) {
+    openScanViewer(entry);
+  }
+}
+
 function onListClick(event) {
+  // The thumbnail opens the viewer too.
+  const thumbnail = event.target.closest('.scan-entry-image');
+  if (thumbnail) {
+    viewEntry(thumbnail.closest('.scan-entry').dataset.id);
+    return;
+  }
   const button = event.target.closest('button[data-role]');
   if (!button) {
     return;
   }
   const id = button.closest('.scan-entry').dataset.id;
-  if (button.dataset.role === 'rename') {
+  if (button.dataset.role === 'view') {
+    viewEntry(id);
+  } else if (button.dataset.role === 'rename') {
     openRename(id);
   } else if (button.dataset.role === 'delete') {
     deleteEntry(id);
@@ -239,6 +255,7 @@ export function initScansLibrary({ config, showSnackbar, showError, openPrintQue
   $('scans-list').addEventListener('click', onListClick);
   $('scans-clear').addEventListener('click', clearAll);
   bindRename();
+  initScanViewer({ showError });
 }
 
 // (Re)loads the list, e.g. when the view is shown or another device saved scans.

@@ -263,5 +263,12 @@
   "scans.deleteText": "Plik zostanie usunięty.",
   "scans.deleteConfirm": "Usuń",
   "scans.print": "Wyślij do druku",
-  "scans.printed": "Dodano do kolejki wydruku."
+  "scans.printed": "Dodano do kolejki wydruku.",
+  "scans.view": "Podgląd",
+  "scans.viewer.prev": "Poprzednia strona",
+  "scans.viewer.next": "Następna strona",
+  "scans.viewer.zoomIn": "Powiększ",
+  "scans.viewer.zoomOut": "Pomniejsz",
+  "scans.viewer.zoomFit": "Dopasuj do szerokości",
+  "scans.viewer.close": "Zamknij"
 }

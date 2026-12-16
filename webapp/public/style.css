@@ -553,6 +553,10 @@
   overflow: hidden;
 }
 
+.scan-entry-image {
+  cursor: zoom-in;
+}
+
 .scan-entry-image > img {
   inline-size: 100%;
   block-size: 100%;
@@ -731,4 +735,77 @@
 #confirm-dialog::backdrop,
 #scan-rename-dialog::backdrop {
   background: rgb(0 0 0 / 0.32);
+}
+
+/* ---------- scan viewer (Scans library) ---------- */
+
+#scan-viewer {
+  inline-size: min(96vw, 90rem);
+  block-size: 88vh;
+  max-inline-size: none;
+  max-block-size: none;
+  padding: 0;
+}
+
+#scan-viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#scan-viewer::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.scan-viewer-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+}
+
+.scan-viewer-bar > h5 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-viewer-bar output {
+  min-inline-size: 3.5rem;
+  text-align: center;
+}
+
+.scan-viewer-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 1rem 1rem;
+  /* zoom 1 fits the width; more makes the page wider than the box and it scrolls */
+  --zoom: 1;
+}
+
+.scan-viewer-body > figure {
+  margin: 0 auto 1rem;
+  inline-size: calc(100% * var(--zoom));
+}
+
+.scan-viewer-body canvas,
+.scan-viewer-body img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background: #fff;
+  border-radius: 0;
+  box-shadow: var(--elevate1);
+}
+
+.scan-viewer-body figcaption {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--on-surface-variant);
+  padding-block-start: 0.25rem;
+}
+
+.scan-viewer-body > pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

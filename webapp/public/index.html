@@ -43,30 +43,6 @@
   </header>
 
   <main class="layout" id="layout" data-tab="files">
-    <article class="panel round no-margin" data-panel="files" id="files-panel">
-      <h2 data-i18n="files.title"></h2>
-
-      <label class="button upload-button">
-        <i>upload_file</i>
-        <span id="upload-label" data-i18n="files.upload"></span>
-        <input type="file" id="file-input" multiple>
-      </label>
-      <progress id="upload-progress" hidden></progress>
-
-      <div class="drop-hint" data-i18n="files.drop"></div>
-      <p id="files-empty" class="files-empty" data-i18n="files.empty"></p>
-      <ul id="file-list" class="file-list"></ul>
-      <button id="clear-files" class="transparent clear-files" hidden>
-        <i>delete_sweep</i>
-        <span data-i18n="files.clearAll"></span>
-      </button>
-
-      <label class="toggle-row">
-        <span class="max" data-i18n="files.merge"></span>
-        <span class="switch"><input type="checkbox" id="merge" checked><span></span></span>
-      </label>
-    </article>
-
     <article class="panel round no-margin" data-panel="settings">
       <h2 data-i18n="settings.title"></h2>
 
@@ -120,6 +96,30 @@
       </div>
 
       <div id="printer-options"></div>
+    </article>
+
+    <article class="panel round no-margin" data-panel="files" id="files-panel">
+      <h2 data-i18n="files.title"></h2>
+
+      <label class="button upload-button">
+        <i>upload_file</i>
+        <span id="upload-label" data-i18n="files.upload"></span>
+        <input type="file" id="file-input" multiple>
+      </label>
+      <progress id="upload-progress" hidden></progress>
+
+      <div class="drop-hint" data-i18n="files.drop"></div>
+      <p id="files-empty" class="files-empty" data-i18n="files.empty"></p>
+      <ul id="file-list" class="file-list"></ul>
+      <button id="clear-files" class="transparent clear-files" hidden>
+        <i>delete_sweep</i>
+        <span data-i18n="files.clearAll"></span>
+      </button>
+
+      <label class="toggle-row">
+        <span class="max" data-i18n="files.merge"></span>
+        <span class="switch"><input type="checkbox" id="merge" checked><span></span></span>
+      </label>
     </article>
 
     <article class="panel round no-margin" data-panel="preview">

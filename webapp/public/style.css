@@ -622,6 +622,11 @@
     align-items: start;
   }
 
+  /* Print: Settings, Files, Preview; the same order as Scan puts its settings first. */
+  #layout {
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(18rem, 1fr) minmax(0, 1.4fr);
+  }
+
   .panel[data-panel="preview"] {
     position: sticky;
     inset-block-start: 1rem;

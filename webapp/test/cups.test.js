@@ -220,7 +220,7 @@ test('runCommand rejects with stderr on non-zero exit', async () => {
   });
 });
 
-test('runCommand kills a hung child even if it ignores SIGTERM', async () => {
+test('runCommand kills a hung child even if it ignores SIGTERM', { timeout: 5000 }, async () => {
   const script = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
   const started = Date.now();
   await assert.rejects(

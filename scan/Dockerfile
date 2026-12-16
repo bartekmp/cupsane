@@ -1,8 +1,25 @@
-# The Deskjet 3510 only works with the HPLIP 3.26.4 stack of the v1 image: hplip 3.26.6+ fails with
-# "Error during device I/O", and 3.26.4 libraries on a newer alpine:edge broke it too (rebuilt sane,
-# dbus and cups packages). So the whole v1 image, pinned by digest, is the base and nothing floats.
-# It is an old, never-updated base; use it on a trusted LAN only.
-FROM ghcr.io/bartekmp/cupsane@sha256:f9b7ebd62d597b4d56b1e39eedfa34c633944981bfa1eb87a66349846539a42c
+# HPLIP 3.26.6+ breaks LEDM scanners over USB ("Error during device I/O"): upstream bug
+# https://bugs.launchpad.net/hplip/+bug/2172090 (http_read counts bytes twice). Build Alpine's hplip
+# with the one-line upstream fix (hplip/fix-ledm-http-read-double-count.patch) until a fixed release lands.
+FROM alpine:edge AS hplip-build
+RUN apk add --no-cache alpine-sdk sudo && \
+    adduser -D builder && addgroup builder abuild && \
+    echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+USER builder
+WORKDIR /home/builder/hplip
+COPY --chown=builder hplip/ ./
+RUN sed -i 's/^\tfix-memmove.patch/\tfix-ledm-http-read-double-count.patch\n\tfix-memmove.patch/' APKBUILD && \
+    abuild-keygen -a -n -i -q && \
+    abuild checksum && \
+    abuild -r
+
+FROM alpine:edge
+COPY --from=hplip-build /home/builder/.local/share/abuild/builder/x86_64/hplip-3*.apk /home/builder/.local/share/abuild/builder/x86_64/hplip-libs-*.apk /home/builder/.local/share/abuild/builder/x86_64/sane-backend-hpaio-*.apk /apks/
+RUN echo 'https://dl-cdn.alpinelinux.org/alpine/edge/community' >> /etc/apk/repositories && \
+    apk update && apk --no-cache add \
+    curl py3-reportlab libjpeg-turbo net-snmp libusb py3-dbus python3 \
+    sane sane-backends sane-airscan && \
+    apk --no-cache add --allow-untrusted /apks/*.apk && rm -rf /apks
 
 RUN mkdir -p /run/saned && \
     # Ensure essential SANE backends are enabled

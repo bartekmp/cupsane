@@ -1,0 +1,117 @@
+# Contributor: Leonardo Arena <rnalrd@alpinelinux.org>
+# Contributor: Bartłomiej Piotrowski <bpiotrowski@alpinelinux.org>
+# Contributor: Timo Teräs <timo.teras@iki.fi>
+# Contributor: Valery Kartel <valery.kartel@gmail.com>
+# Maintainer: John Vogel <jvogel@stygian.me>
+maintainer="John Vogel <jvogel@stygian.me>"
+pkgname=hplip
+pkgver=3.26.10
+pkgrel=0
+pkgdesc="Drivers for HP printers and scanners"
+arch="all"
+url="https://hplipopensource.com/"
+license="GPL-2.0-only AND BSD-3-Clause AND MIT"
+makedepends="
+	dbus-dev
+	gawk
+	libjpeg-turbo-dev
+	libusb-dev
+	net-snmp-dev cups-dev
+	python3-dev
+	py3-setuptools
+	sane-dev
+	"
+subpackages="
+	$pkgname-doc
+	$pkgname-libs
+	$pkgname-ppd::noarch
+	sane-backend-hpaio:sane
+	"
+source="https://downloads.sourceforge.net/hplip/hplip-$pkgver.tar.gz
+	fix-memmove.patch
+	disable_upgrade.patch
+	more-imageprocessor-removes.patch
+	no-empty-glob.patch
+	types-musl.patch
+	add-missing-headers-and-macros.patch
+	add-missing-prototypes.patch
+	dont-return-value-from-void-func.patch
+	use-correct-macro.patch
+	hplip-no-urlopener.patch
+	"
+options="!check" # no tests
+
+# secfixes:
+#   3.26.6-r0:
+#     - CVE-2026-91097
+#     - CVE-2026-91098
+#     - CVE-2026-91099
+#     - CVE-2026-91100
+#     - CVE-2026-91101
+#     - CVE-2026-91102
+#     - CVE-2026-91103
+#     - CVE-2026-91104
+#     - CVE-2026-91105
+#     - CVE-2026-91106
+
+prepare() {
+	default_prepare
+	update_config_sub
+	update_config_guess
+}
+
+build() {
+	./configure --prefix=/usr \
+		--with-docdir=/usr/share/doc/$pkgname \
+		--disable-doc-build \
+		--disable-gui-build \
+		--disable-fax-build \
+		--disable-imageProcessor-build \
+		--enable-cups-drv-install \
+		--enable-cups-ppd-install
+	make
+}
+
+package() {
+	make -j1 DESTDIR="$pkgdir" install
+	install -m755 -D prnt/filters/hpps "$pkgdir"/usr/lib/cups/filter/hpps
+
+	cd "$pkgdir"
+	rm -fr usr/bin \
+		etc/udev \
+		etc/sane.d \
+		usr/share/hal \
+		usr/lib/systemd \
+		usr/lib/cups/filter/pstotiff
+}
+
+ppd() {
+	pkgdesc="$pkgdesc (PPD files)"
+	mkdir -p "$subpkgdir"/usr/share/ppd/
+	mv "$pkgdir"/usr/share/ppd/HP "$subpkgdir"/usr/share/ppd/
+}
+
+sane() {
+	depends="sane"
+	pkgdesc="SANE backend for HP multi-function peripherals"
+	install_if="sane-backends"
+	provides="$pkgname-sane"
+	mkdir -p "$subpkgdir"/usr/lib \
+		"$subpkgdir"/etc/sane.d/dll.d
+	mv "$pkgdir"/usr/lib/sane "$subpkgdir"/usr/lib
+	echo "hpaio" > "$subpkgdir"/etc/sane.d/dll.d/hpaio
+}
+
+sha512sums="
+037779209c5dced850cbdc6ba592322034d947adadbb8f63ee274bc0e4ddc311bea2c0a07f8bc9abc99d4ee0a742f17def9e7d3ad34a75b989dfc2f17c43c6aa  hplip-3.26.10.tar.gz
+7d247b219595a8be4a9d709f14a9034eee1cef467981ffc29d18ee3c00bee125640b1149d7e57e3332242efd978d7cb3f8f25f21d41fb39e38f9520626cfe1ff  fix-memmove.patch
+ac436b54aecc0c2a7fc0eb5ae8e28d483c1efd5bd9385b0a1480fb78b8ccdd28ef85db86a980aec5ca093e9095d5714f93df095bf606e9a9c919f07c64e29697  disable_upgrade.patch
+43d113967981a65c88458761d540e598104be4c4f6772882246a703388697e69de802efd13162790db569e1873ebd30a518e23daa9b85201bef20ed4cfc86748  more-imageprocessor-removes.patch
+69442c4bd2410e69a0d6314ce5db6b4638dd6a08c817b749f7b74e8e98db90eccb05ad3b44b71278e83cc3bbf6009fee8818855c1f08df9d6d8d5a35a078d68e  no-empty-glob.patch
+acb97f01ffc460b404ae50067e3a8d4594b7a9fa4bb25a717c3912dab2ecb1c34bb2e0febd9c508ad1d495edba000f5678a6aab2c9c17e55ec1882955b1dd63e  types-musl.patch
+3ca35a7eaf3879277b84f845e1655d2e60457007396105471320290c461a1faeb62d30d2aae429756bf3d82845db105f8784debe043453e0b4b8c4fe491fd1da  add-missing-headers-and-macros.patch
+2d190dacff099e00d78cb83a38d92baad00e2791fa7ae6d182100b9074b67377f6c08b4aaca653ce3834d14b1c782eedb66be12e8d4b4df28c5cdda3dfe28dcb  add-missing-prototypes.patch
+d65d38b6d3ebb624c59f94a2e440925512f46b875c8d523e2441d422ac5d2923dcd1f440c21b8886f69f1cae13d2e2c2fe7b146333d85480567637f7d2d00dfa  dont-return-value-from-void-func.patch
+6e78994e396cd1f4e2bd5aff06e4cd2ec0e5e63e00f96d153c55f8b2ca933da7d2e3d66e02d435ff1f2c34d12afdc89440eed3ce4408305a888d090cd4fb85b8  use-correct-macro.patch
+16aaa8018d38cd6d04430341aecba03c014fb153a1de63929e4e9740c8997499012404e78194e61b61f96865a06b07d2920d51a82028c7c6045c266868135d1f  hplip-no-urlopener.patch
+"

@@ -1,0 +1,5 @@
+HPLIP is GPL-2.0-or-later (plus MIT/BSD components), (c) HP Development Company, L.P.
+Source: https://developers.hp.com/hp-linux-imaging-and-printing and
+https://sourceforge.net/projects/hplip/files/hplip/ (the tarball is downloaded at build time).
+APKBUILD and the *.patch files except fix-ledm-http-read-double-count.patch come from Alpine Linux aports
+(community/hplip). The http_read fix follows https://bugs.launchpad.net/hplip/+bug/2172090.

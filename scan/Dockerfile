@@ -1,3 +1,7 @@
+# hplip 3.26.6+ fails to open the Deskjet 3510 over USB ("Error during device I/O"); 3.26.4 works.
+# Alpine keeps only the newest package, so take the 3.26.4 libraries from the v1 image (pinned by digest).
+FROM ghcr.io/bartekmp/cupsane@sha256:f9b7ebd62d597b4d56b1e39eedfa34c633944981bfa1eb87a66349846539a42c AS hplip-3.26.4
+
 FROM alpine:edge
 
 RUN echo 'https://dl-cdn.alpinelinux.org/alpine/edge/community' >> /etc/apk/repositories && \
@@ -6,6 +10,11 @@ RUN echo 'https://dl-cdn.alpinelinux.org/alpine/edge/community' >> /etc/apk/repo
     curl py3-reportlab libjpeg-turbo net-snmp libusb py3-dbus python3 \
     sane sane-backends sane-airscan \
     hplip sane-backend-hpaio
+
+# Overwrite the hplip libraries and the SANE backend with the 3.26.4 ones.
+COPY --from=hplip-3.26.4 /usr/lib/libhp*.so* /usr/lib/
+COPY --from=hplip-3.26.4 /usr/lib/sane/libsane-hpaio.so* /usr/lib/sane/
+COPY --from=hplip-3.26.4 /usr/share/hplip/data/models/models.dat /usr/share/hplip/data/models/models.dat
 
 RUN mkdir -p /run/saned && \
     # Ensure essential SANE backends are enabled

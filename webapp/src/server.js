@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfig } from './config.js';
 import { createStore } from './store.js';
 import { toPdf } from './convert.js';
+import { discoverPrinters } from './discovery.js';
 import { createCups } from './cups.js';
 import { createHistory } from './history.js';
 import { describeRequester } from './requester.js';
@@ -84,6 +85,7 @@ function buildPrintDeps(config) {
     convert: { toPdf },
     cups: createCups({ server: config.cupsServer }),
     history: createHistory(config.historyDir),
+    discoverPrinters,
   };
 }
 

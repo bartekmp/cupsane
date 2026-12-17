@@ -33,6 +33,14 @@ class PrinterMissingError extends Error {
   }
 }
 
+// Browsing for printers over mDNS failed (no multicast, socket error).
+class DiscoveryError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DiscoveryError';
+  }
+}
+
 const ERROR_MAP = [
   [UnsupportedTypeError, 415, 'unsupported_type'],
   [ConversionError, 422, 'conversion_failed'],
@@ -44,6 +52,7 @@ const ERROR_MAP = [
   [PrinterMissingError, 404, 'printer_missing'],
   [InvalidInputError, 400, 'invalid_request'],
   [CupsError, 502, 'cups_error'],
+  [DiscoveryError, 502, 'discovery_failed'],
   [InvalidRequestError, 400, 'invalid_request'],
   [ScannerBusyError, 409, 'scanner_busy'],
   [ScannerUnreachableError, 502, 'scanner_unreachable'],
@@ -284,7 +293,7 @@ export async function addToQueue(store, convert, buffer, filename, mime) {
 }
 
 export function registerRoutes(app, config, {
-  store, convert, cups, history, requester,
+  store, convert, cups, history, requester, discoverPrinters,
 }) {
   async function selectedSources({ withOriginals = false } = {}) {
     const selected = (await store.list()).filter((entry) => entry.selected);
@@ -380,6 +389,15 @@ export function registerRoutes(app, config, {
   });
 
   app.get('/api/printers', async () => cups.listPrinters());
+
+  // Before /:name routes so "discover" is not taken for a printer name.
+  app.get('/api/printers/discover', async () => {
+    try {
+      return { printers: await discoverPrinters() };
+    } catch (err) {
+      throw new DiscoveryError(err.message);
+    }
+  });
 
   app.post('/api/printers/probe', { schema: probePrinterSchema }, async (request) => {
     return cups.probePrinter(request.body.address);

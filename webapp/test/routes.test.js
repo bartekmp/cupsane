@@ -52,7 +52,7 @@ function fakeCups() {
   };
 }
 
-async function setup({ cups = fakeCups(), maxUploadBytes } = {}) {
+async function setup({ cups = fakeCups(), maxUploadBytes, discoverPrinters = async () => [] } = {}) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webapp-routes-'));
   const config = { ...loadConfig({}), dataDir };
   if (maxUploadBytes) config.maxUploadBytes = maxUploadBytes;
@@ -61,7 +61,7 @@ async function setup({ cups = fakeCups(), maxUploadBytes } = {}) {
   // No real reverse DNS in tests.
   const requester = (info) => describeRequester(info, { reverse: async () => [] });
   const app = buildApp(config, {
-    store, convert: { toPdf }, cups, history, requester,
+    store, convert: { toPdf }, cups, history, requester, discoverPrinters,
   });
   return {
     app, cups, dataDir, history, store,
@@ -267,6 +267,24 @@ test('PATCH printer without a label is rejected', async () => {
   assert.equal(res.statusCode, 400);
   assert.equal(res.json().code, 'invalid_request');
   assert.equal(cups.calls.length, 0);
+});
+
+test('GET printers/discover returns the discovered printers, not captured by /:name', async () => {
+  const found = [{ name: 'Laser X', address: '10.0.0.5', port: 631, model: 'Laser X' }];
+  const { app, cups } = await setup({ discoverPrinters: async () => found });
+  const res = await app.inject({ method: 'GET', url: '/api/printers/discover' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { printers: found });
+  assert.deepEqual(cups.calls, []);
+});
+
+test('GET printers/discover maps a discovery failure to 502 discovery_failed', async () => {
+  const { app } = await setup({
+    discoverPrinters: async () => { throw new Error('mDNS failed: bind failed'); },
+  });
+  const res = await app.inject({ method: 'GET', url: '/api/printers/discover' });
+  assert.equal(res.statusCode, 502);
+  assert.deepEqual(res.json(), { code: 'discovery_failed', message: 'mDNS failed: bind failed' });
 });
 
 test('POST printers/probe returns probe result', async () => {

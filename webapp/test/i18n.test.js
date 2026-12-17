@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 const ERROR_CODES = [
   'unsupported_type', 'conversion_failed', 'too_large', 'range_invalid', 'not_found',
   'order_mismatch', 'nothing_selected', 'cups_error', 'invalid_request', 'internal',
-  'printer_missing', 'scanner_busy', 'scanner_unreachable', 'ocr_unavailable',
+  'password_required', 'password_wrong', 'printer_missing', 'scanner_busy', 'scanner_unreachable', 'ocr_unavailable',
 ];
 
 async function loadDict(lang) {

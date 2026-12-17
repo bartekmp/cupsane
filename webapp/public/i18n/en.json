@@ -65,6 +65,8 @@
   "snackbar.close": "Close",
   "error.unsupported_type": "Unsupported file type.",
   "error.conversion_failed": "Could not convert the file to PDF.",
+  "error.password_required": "This PDF is password protected.",
+  "error.password_wrong": "Wrong password, try again.",
   "error.too_large": "The file is too large.",
   "error.range_invalid": "Invalid page range.",
   "error.not_found": "Not found. The file may have been removed.",

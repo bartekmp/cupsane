@@ -11,6 +11,8 @@ import {
   toPdf,
   UnsupportedTypeError,
   ConversionError,
+  PasswordRequiredError,
+  PasswordWrongError,
   MAX_IMAGE_PIXELS,
 } from '../src/convert.js';
 
@@ -212,9 +214,23 @@ test('pdf encrypted with an empty user password is decrypted', { skip: !hasQpdf 
   assert.equal(doc.getPageCount(), 2);
 });
 
-test('pdf needing a user password rejects as password protected', { skip: !hasQpdf }, async () => {
+test('pdf needing a user password asks for it', { skip: !hasQpdf }, async () => {
   await assert.rejects(
     toPdf(await fixture('encrypted-password.pdf'), 'locked.pdf'),
-    (err) => err instanceof ConversionError && err.message === 'PDF is password protected',
+    (err) => err instanceof PasswordRequiredError && err instanceof ConversionError,
   );
+});
+
+test('wrong password is reported as such', { skip: !hasQpdf }, async () => {
+  await assert.rejects(
+    toPdf(await fixture('encrypted-password.pdf'), 'locked.pdf', 'nope'),
+    (err) => err instanceof PasswordWrongError && !err.message.includes('nope'),
+  );
+});
+
+test('right password decrypts the pdf', { skip: !hasQpdf }, async () => {
+  const result = await toPdf(await fixture('encrypted-password.pdf'), 'locked.pdf', 'secret');
+  assert.equal(result.pageCount, 2);
+  const doc = await PDFDocument.load(new Uint8Array(result.pdf));
+  assert.equal(doc.getPageCount(), 2);
 });

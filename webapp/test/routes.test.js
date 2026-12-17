@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config.js';
 import { buildApp } from '../src/server.js';
 import { createStore } from '../src/store.js';
 import { createHistory } from '../src/history.js';
-import { toPdf } from '../src/convert.js';
+import { toPdf, PasswordRequiredError, PasswordWrongError } from '../src/convert.js';
 import { describeRequester } from '../src/requester.js';
 import { CupsError, InvalidInputError } from '../src/cups.js';
 
@@ -52,7 +52,9 @@ function fakeCups() {
   };
 }
 
-async function setup({ cups = fakeCups(), maxUploadBytes, discoverPrinters = async () => [] } = {}) {
+async function setup({
+  cups = fakeCups(), maxUploadBytes, discoverPrinters = async () => [], convert = { toPdf },
+} = {}) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webapp-routes-'));
   const config = { ...loadConfig({}), dataDir };
   if (maxUploadBytes) config.maxUploadBytes = maxUploadBytes;
@@ -61,15 +63,20 @@ async function setup({ cups = fakeCups(), maxUploadBytes, discoverPrinters = asy
   // No real reverse DNS in tests.
   const requester = (info) => describeRequester(info, { reverse: async () => [] });
   const app = buildApp(config, {
-    store, convert: { toPdf }, cups, history, requester, discoverPrinters,
+    store, convert, cups, history, requester, discoverPrinters,
   });
   return {
     app, cups, dataDir, history, store,
   };
 }
 
-function multipart(files) {
-  const parts = [];
+function fieldPart(name, value) {
+  return Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
+}
+
+// fields: [{ name, value }] written before the files, or after them when fieldsLast.
+function multipart(files, fields = [], fieldsLast = false) {
+  const parts = fieldsLast ? [] : fields.map((f) => fieldPart(f.name, f.value));
   for (const { name, content } of files) {
     parts.push(Buffer.from(
       `--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\n`
@@ -78,16 +85,17 @@ function multipart(files) {
     parts.push(content);
     parts.push(Buffer.from('\r\n'));
   }
+  if (fieldsLast) parts.push(...fields.map((f) => fieldPart(f.name, f.value)));
   parts.push(Buffer.from(`--${BOUNDARY}--\r\n`));
   return Buffer.concat(parts);
 }
 
-async function upload(app, files) {
+async function upload(app, files, fields, fieldsLast) {
   return app.inject({
     method: 'POST',
     url: '/api/files',
     headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` },
-    payload: multipart(files),
+    payload: multipart(files, fields, fieldsLast),
   });
 }
 
@@ -138,6 +146,47 @@ test('failed file in multi-file upload keeps earlier files', async () => {
   ]);
   assert.equal(res.statusCode, 415);
   assert.equal((await app.inject('/api/files')).json().length, 1);
+});
+
+// Stands in for qpdf: accepts only the password "secret".
+function fakeProtectedConvert() {
+  const seen = [];
+  return {
+    seen,
+    toPdf: async (buffer, filename, password) => {
+      seen.push(password);
+      if (password === undefined) throw new PasswordRequiredError();
+      if (password !== 'secret') throw new PasswordWrongError();
+      return toPdf(buffer, filename);
+    },
+  };
+}
+
+test('upload reports password_required and password_wrong with their codes', async () => {
+  const convert = fakeProtectedConvert();
+  const { app } = await setup({ convert });
+  const sample = await fixture('sample.pdf');
+
+  const none = await upload(app, [sample]);
+  assert.equal(none.statusCode, 422);
+  assert.equal(none.json().code, 'password_required');
+
+  const wrong = await upload(app, [sample], [{ name: 'password', value: 'nope' }]);
+  assert.equal(wrong.statusCode, 422);
+  assert.equal(wrong.json().code, 'password_wrong');
+  assert.deepEqual((await app.inject('/api/files')).json(), []);
+});
+
+test('upload password field works before or after the file', async () => {
+  const convert = fakeProtectedConvert();
+  const { app } = await setup({ convert });
+  const sample = await fixture('sample.pdf');
+  const fields = [{ name: 'password', value: 'secret' }];
+
+  assert.equal((await upload(app, [sample], fields)).statusCode, 200);
+  assert.equal((await upload(app, [sample], fields, true)).statusCode, 200);
+  assert.deepEqual(convert.seen, ['secret', 'secret']);
+  assert.equal((await app.inject('/api/files')).json().length, 2);
 });
 
 test('upload over the size limit returns 413', async () => {

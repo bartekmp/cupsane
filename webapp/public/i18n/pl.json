@@ -65,6 +65,8 @@
   "snackbar.close": "Zamknij",
   "error.unsupported_type": "Nieobsługiwany typ pliku.",
   "error.conversion_failed": "Nie udało się przekonwertować pliku do PDF.",
+  "error.password_required": "Ten plik PDF jest chroniony hasłem.",
+  "error.password_wrong": "Nieprawidłowe hasło, spróbuj ponownie.",
   "error.too_large": "Plik jest za duży.",
   "error.range_invalid": "Nieprawidłowy zakres stron.",
   "error.not_found": "Nie znaleziono. Plik mógł zostać usunięty.",

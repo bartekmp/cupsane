@@ -33,11 +33,27 @@ export class ConversionError extends Error {
   }
 }
 
-export async function toPdf(buffer, filename) {
+// The PDF needs a password to open and none was given.
+export class PasswordRequiredError extends ConversionError {
+  constructor(cause) {
+    super('PDF is password protected', cause);
+    this.name = 'PasswordRequiredError';
+  }
+}
+
+// A password was given but the PDF does not accept it.
+export class PasswordWrongError extends ConversionError {
+  constructor(cause) {
+    super('Wrong PDF password', cause);
+    this.name = 'PasswordWrongError';
+  }
+}
+
+export async function toPdf(buffer, filename, password) {
   const ext = path.extname(filename).toLowerCase();
 
   if (ext === '.pdf') {
-    return loadPdf(buffer);
+    return loadPdf(buffer, password);
   }
   if (NATIVE_IMAGE_EXTS.includes(ext)) {
     const metadata = await readImageMetadata(buffer);
@@ -60,7 +76,7 @@ export async function toPdf(buffer, filename) {
 
 // pdf-lib ignores byteOffset on pooled Buffers; new Uint8Array(buffer) is an unpooled copy.
 // Encrypted PDFs (e.g. owner-password restrictions only) are decrypted first, so later stages get a plain file.
-async function loadPdf(buffer) {
+async function loadPdf(buffer, password) {
   let pdf = Buffer.from(buffer);
   let doc;
   try {
@@ -68,7 +84,7 @@ async function loadPdf(buffer) {
       doc = await PDFDocument.load(new Uint8Array(pdf));
     } catch (err) {
       if (!isEncryptedError(err)) throw err;
-      pdf = await decryptPdf(pdf);
+      pdf = await decryptPdf(pdf, password);
       doc = await PDFDocument.load(new Uint8Array(pdf));
     }
   } catch (err) {
@@ -83,14 +99,22 @@ function isEncryptedError(err) {
   return /is encrypted/.test(err.message);
 }
 
-// Strips encryption with qpdf (no shell). qpdf cannot read stdin, so the input goes through a private temp file.
-// Fails if qpdf is missing or the PDF needs a real user password.
-async function decryptPdf(buffer) {
+// Strips encryption with qpdf (no shell). qpdf cannot read stdin, so the input goes through a private temp dir.
+// The password is passed only as a file (never argv or env) and is never put into an error.
+// Throws PasswordRequiredError / PasswordWrongError when the password is the problem;
+// any other failure (e.g. qpdf missing) is a plain ConversionError.
+async function decryptPdf(buffer, password) {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webapp-decrypt-'));
   try {
     const inputPath = path.join(tmpDir, 'input.pdf');
     await fs.writeFile(inputPath, buffer);
-    const { stdout } = await execFileAsync('qpdf', ['--decrypt', inputPath, '-'], {
+    const args = ['--decrypt', inputPath, '-'];
+    if (password) {
+      const passwordPath = path.join(tmpDir, 'password');
+      await fs.writeFile(passwordPath, password, { mode: 0o600 });
+      args.unshift(`--password-file=${passwordPath}`);
+    }
+    const { stdout } = await execFileAsync('qpdf', args, {
       encoding: 'buffer',
       timeout: 30_000,
       killSignal: 'SIGKILL',
@@ -100,7 +124,10 @@ async function decryptPdf(buffer) {
   } catch (err) {
     // qpdf exit code 3 means "succeeded with warnings".
     if (err.code === 3 && err.stdout?.length > 0) return err.stdout;
-    throw new ConversionError('PDF is password protected', err);
+    if (String(err.stderr).includes('invalid password')) {
+      throw password ? new PasswordWrongError() : new PasswordRequiredError();
+    }
+    throw new ConversionError('Could not read PDF', err);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

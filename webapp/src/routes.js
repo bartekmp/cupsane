@@ -2,7 +2,9 @@ import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { NotFoundError, OrderMismatchError, InvalidImageSettingError } from './store.js';
-import { UnsupportedTypeError, ConversionError } from './convert.js';
+import {
+  UnsupportedTypeError, ConversionError, PasswordRequiredError, PasswordWrongError,
+} from './convert.js';
 import { buildJobPdf, parsePageRanges, RangeSpecError } from './job.js';
 import { CupsError, InvalidInputError } from './cups.js';
 import { ScannerBusyError, ScannerUnreachableError, ScanSettingError } from './scan/sane.js';
@@ -43,6 +45,8 @@ class DiscoveryError extends Error {
 
 const ERROR_MAP = [
   [UnsupportedTypeError, 415, 'unsupported_type'],
+  [PasswordRequiredError, 422, 'password_required'],
+  [PasswordWrongError, 422, 'password_wrong'],
   [ConversionError, 422, 'conversion_failed'],
   [RangeSpecError, 400, 'range_invalid'],
   [NotFoundError, 404, 'not_found'],
@@ -284,8 +288,8 @@ export function registerErrorHandler(app) {
 }
 
 // Converts a file to PDF and adds it to the print queue. Returns the queue entry.
-export async function addToQueue(store, convert, buffer, filename, mime) {
-  const { pdf, pageCount, image } = await convert.toPdf(buffer, filename);
+export async function addToQueue(store, convert, buffer, filename, mime, password) {
+  const { pdf, pageCount, image } = await convert.toPdf(buffer, filename, password);
   const meta = {
     name: filename, mime, size: buffer.length, pageCount, image,
   };
@@ -346,17 +350,25 @@ export function registerRoutes(app, config, {
 
   app.get('/api/files', async () => store.list());
 
+  // The optional "password" field applies to every file of the request (the UI sends one file per request).
+  // Parts are read first, so the field works wherever it sits in the multipart body.
   app.post('/api/files', async (request) => {
-    const added = [];
-    const parts = request.files({ limits: { fileSize: config.maxUploadBytes } });
+    const uploads = [];
+    let password;
+    const parts = request.parts({ limits: { fileSize: config.maxUploadBytes } });
     for await (const part of parts) {
-      if (part.fieldname !== 'file') {
+      if (part.type === 'field') {
+        if (part.fieldname === 'password') password = part.value;
+      } else if (part.fieldname === 'file') {
+        // Throws RequestFileTooLargeError when the file was truncated at the size limit.
+        uploads.push({ buffer: await part.toBuffer(), filename: part.filename, mime: part.mimetype });
+      } else {
         part.file.resume();
-        continue;
       }
-      // Throws RequestFileTooLargeError when the file was truncated at the size limit.
-      const original = await part.toBuffer();
-      added.push(await addToQueue(store, convert, original, part.filename, part.mimetype));
+    }
+    const added = [];
+    for (const { buffer, filename, mime } of uploads) {
+      added.push(await addToQueue(store, convert, buffer, filename, mime, password));
     }
     return added;
   });

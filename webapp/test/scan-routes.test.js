@@ -10,7 +10,7 @@ import { createStore } from '../src/store.js';
 import { toPdf } from '../src/convert.js';
 import { createBatch } from '../src/scan/batch.js';
 import { createLibrary } from '../src/scan/library.js';
-import { createPreferences } from '../src/scan/preferences.js';
+import { createScanDefaults } from '../src/scan/preferences.js';
 import { ScannerBusyError, ScannerUnreachableError, createScanner } from '../src/scan/sane.js';
 
 const DEVICE = 'net:localhost:hpaio:/usb/Scanner?serial=1';
@@ -58,9 +58,9 @@ async function setup({
   };
   const batch = createBatch(path.join(dataDir, 'scan-batch'));
   const library = createLibrary(config.scansDir);
-  const preferences = createPreferences(dataDir);
+  const scanDefaults = createScanDefaults(dataDir);
   const deps = {
-    scanner, batch: wrapBatch(batch), library, preferences, ocrAvailable, convert: { toPdf }, cups: {},
+    scanner, batch: wrapBatch(batch), library, scanDefaults, ocrAvailable, convert: { toPdf }, cups: {},
   };
   if (modules.includes('print')) {
     deps.store = createStore(dataDir);
@@ -440,29 +440,38 @@ test('POST /api/scans/:id/print is 404 not_found without the print module', asyn
   assert.equal(res.json().code, 'not_found');
 });
 
-test('GET /api/scan/preferences is empty at first, PUT then GET returns what was stored', async () => {
+test('scan defaults: GET is empty at first, PUT merges one device and keeps the others', async () => {
   const { app } = await setup();
-  const first = await app.inject('/api/scan/preferences');
+  const first = await app.inject('/api/scan/defaults');
   assert.equal(first.statusCode, 200);
-  assert.deepEqual(first.json(), { lastDevice: '', devices: {} });
+  assert.deepEqual(first.json(), { devices: {} });
 
-  const payload = { lastDevice: 'net:a', devices: { 'net:a': { mode: 'Gray', resolution: 300, junk: 1 } } };
-  const put = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload });
-  assert.equal(put.statusCode, 204);
-  const second = await app.inject('/api/scan/preferences');
-  assert.deepEqual(second.json(), { lastDevice: 'net:a', devices: { 'net:a': { mode: 'Gray', resolution: 300 } } });
+  const put = (device, settings) => app.inject({ method: 'PUT', url: '/api/scan/defaults', payload: { device, settings } });
+  assert.equal((await put('net:a', { mode: 'Gray', resolution: 300, junk: 1 })).statusCode, 204);
+  assert.equal((await put('net:b', { mode: 'Color' })).statusCode, 204);
+  const second = await app.inject('/api/scan/defaults');
+  assert.deepEqual(second.json(), {
+    devices: { 'net:a': { mode: 'Gray', resolution: 300 }, 'net:b': { mode: 'Color' } },
+  });
 });
 
-test('PUT /api/scan/preferences rejects a bad body with 400 invalid_request', async () => {
+test('PUT /api/scan/defaults rejects a bad body with 400 invalid_request', async () => {
   const { app } = await setup();
-  const res = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload: { devices: [] } });
-  assert.equal(res.statusCode, 400);
-  assert.equal(res.json().code, 'invalid_request');
+  for (const payload of [{}, { device: 'a' }, { device: '', settings: {} }, { device: 'a', settings: [] }]) {
+    const res = await app.inject({ method: 'PUT', url: '/api/scan/defaults', payload });
+    assert.equal(res.statusCode, 400, JSON.stringify(payload));
+    assert.equal(res.json().code, 'invalid_request');
+  }
 });
 
-test('PUT /api/scan/preferences rejects an oversized body', async () => {
+test('PUT /api/scan/defaults rejects an oversized body', async () => {
   const { app } = await setup();
-  const payload = { lastDevice: 'x'.repeat(70 * 1024), devices: {} };
-  const res = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload });
+  const payload = { device: 'a', settings: { mode: 'x'.repeat(70 * 1024) } };
+  const res = await app.inject({ method: 'PUT', url: '/api/scan/defaults', payload });
   assert.equal(res.statusCode, 413);
+});
+
+test('scan defaults routes exist only when the scan module is on', async () => {
+  const { app } = await setup({ modules: ['print'] });
+  assert.equal((await app.inject('/api/scan/defaults')).statusCode, 404);
 });

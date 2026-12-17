@@ -11,6 +11,7 @@ import { ScannerBusyError, ScannerUnreachableError, ScanSettingError } from './s
 import { InvalidEditError } from './scan/render.js';
 import { InvalidFormatError, OcrUnavailableError } from './scan/output.js';
 import { InvalidNameError } from './scan/library.js';
+import { InvalidDefaultsError } from './defaults-store.js';
 
 // A request body that fails a check done in the handler (not by the JSON schema).
 export class InvalidRequestError extends Error {
@@ -65,6 +66,7 @@ const ERROR_MAP = [
   [InvalidEditError, 400, 'invalid_request'],
   [InvalidFormatError, 400, 'invalid_request'],
   [InvalidNameError, 400, 'invalid_request'],
+  [InvalidDefaultsError, 400, 'invalid_request'],
 ];
 
 const DEFAULT_LAYOUT = { paper: 'A4', orientation: 'auto', marginMm: 0, fit: true, imagesPerSheet: 1 };

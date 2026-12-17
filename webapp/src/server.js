@@ -16,7 +16,7 @@ import { registerErrorHandler, registerRoutes } from './routes.js';
 import { createScanner, writeSaneConfig } from './scan/sane.js';
 import { createBatch } from './scan/batch.js';
 import { createLibrary } from './scan/library.js';
-import { createPreferences } from './scan/preferences.js';
+import { createScanDefaults } from './scan/preferences.js';
 import { hasTesseract } from './scan/output.js';
 import { registerScanRoutes } from './scan/routes.js';
 
@@ -109,7 +109,7 @@ async function buildScanDeps(config) {
     scanner: createScanner({ configDir: saneConfigDir }),
     batch: createBatch(path.join(config.dataDir, 'scan-batch')),
     library: createLibrary(config.scansDir),
-    preferences: createPreferences(config.dataDir),
+    scanDefaults: createScanDefaults(config.dataDir),
     ocrAvailable: await hasTesseract(),
   };
 }

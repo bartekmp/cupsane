@@ -423,7 +423,14 @@
       </nav>
       <output class="invalid" id="wizard-discover-error" hidden></output>
       <p id="wizard-discover-empty" data-i18n="printer.add.discoverEmpty" hidden></p>
-      <ul class="list border" id="wizard-discovered" hidden></ul>
+      <ul class="discovered-list" id="wizard-discovered" hidden></ul>
+      <nav id="wizard-discovered-actions" hidden>
+        <label class="checkbox">
+          <input type="checkbox" id="wizard-select-all">
+          <span data-i18n="printer.add.selectAll"></span>
+        </label>
+        <button type="button" id="wizard-add-selected" disabled></button>
+      </nav>
       <section id="wizard-selection" hidden>
         <p><span data-i18n="printer.add.model"></span> <strong id="wizard-model"></strong></p>
         <div class="field label border" id="wizard-name-field">

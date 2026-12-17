@@ -3,6 +3,7 @@
 
 import { t, has } from './i18n.js';
 import * as api from './api.js';
+import { addDiscovered } from './batch-add.js';
 
 const UNREACHABLE_PREFIX = 'Cannot reach a printer';
 const NAME_TAKEN_PREFIX = 'printer exists:';
@@ -39,6 +40,7 @@ function setBusy(value) {
   $('wizard-find').disabled = value;
   $('wizard-discover').disabled = value;
   updateAddButton();
+  updateSelection();
 }
 
 function updateAddButton() {
@@ -60,45 +62,127 @@ function showSelection({ selectedUri, model, name }) {
 }
 
 function clearDiscovery() {
+  rows = [];
+  $('wizard-discovered-actions').hidden = true;
+  $('wizard-add-selected').hidden = false;
+  $('wizard-select-all').parentElement.hidden = false;
+  $('wizard-select-all').disabled = false;
+  $('wizard-cancel').textContent = t('rename.cancel');
   $('wizard-discovered').replaceChildren();
   $('wizard-discovered').hidden = true;
   $('wizard-discover-empty').hidden = true;
   $('wizard-discover-error').hidden = true;
 }
 
-// The address field takes host, plus :port only when it is not the IPP default.
-function pickPrinter(printer) {
-  $('wizard-address').value = printer.port === 631 ? printer.address : `${printer.address}:${printer.port}`;
-  clearDiscovery();
-  findPrinter();
+let rows = [];
+
+function selectedRows() {
+  return rows.filter((row) => row.checkbox.checked);
 }
 
-function discoveredItem(printer) {
+function updateSelection() {
+  const count = selectedRows().length;
+  $('wizard-add-selected').textContent = t('printer.add.addSelected', { count });
+  $('wizard-add-selected').disabled = busy || count === 0;
+  $('wizard-select-all').checked = rows.length > 0 && count === rows.length;
+}
+
+function setRowState(row, state, err) {
+  const text = {
+    pending: t('printer.add.rowPending'),
+    adding: t('printer.add.rowAdding'),
+    added: t('printer.add.rowAdded'),
+    failed: t('printer.add.rowFailed', { reason: err ? wizardErrorText(err) : '' }),
+  };
+  row.status.textContent = text[state];
+  row.status.classList.toggle('failed', state === 'failed');
+}
+
+function discoveredRow(printer) {
   const item = document.createElement('li');
-  item.className = 'wave';
-  item.tabIndex = 0;
-  item.setAttribute('role', 'button');
+
+  const label = document.createElement('label');
+  label.className = 'checkbox';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  label.append(checkbox, document.createElement('span'));
 
   const text = document.createElement('div');
-  text.className = 'max';
-  const title = document.createElement('h6');
-  title.className = 'small';
+  text.className = 'row-text';
+  const title = document.createElement('strong');
   title.textContent = printer.name;
   const detail = document.createElement('div');
   const model = printer.model.trim();
   const showModel = model !== '' && model.toLowerCase() !== printer.name.trim().toLowerCase();
   detail.textContent = [`${printer.address}:${printer.port}`, showModel ? model : ''].filter(Boolean).join(' - ');
-  text.append(title, detail);
-  item.append(text);
+  const status = document.createElement('div');
+  status.className = 'row-state';
+  text.append(title, detail, status);
+  item.append(label, text);
 
-  item.addEventListener('click', () => pickPrinter(printer));
-  item.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      pickPrinter(printer);
+  // The checkbox handles its own clicks and Space; a click elsewhere on the row toggles it.
+  item.addEventListener('click', (event) => {
+    if (!label.contains(event.target) && !checkbox.disabled) {
+      checkbox.click();
     }
   });
-  return item;
+  checkbox.addEventListener('change', updateSelection);
+  return { printer, item, checkbox, status };
+}
+
+function showDiscovered(printers) {
+  rows = printers.map(discoveredRow);
+  $('wizard-discovered').replaceChildren(...rows.map((row) => row.item));
+  $('wizard-discovered').hidden = false;
+  $('wizard-discovered-actions').hidden = false;
+  updateSelection();
+}
+
+function setAllChecked(checked) {
+  for (const row of rows) {
+    row.checkbox.checked = checked;
+  }
+  updateSelection();
+}
+
+async function addSelected() {
+  const chosen = selectedRows();
+  if (busy || chosen.length === 0) {
+    return;
+  }
+  const run = ++discoverRun;
+  for (const row of rows) {
+    row.checkbox.disabled = true;
+  }
+  $('wizard-select-all').disabled = true;
+  for (const row of chosen) {
+    setRowState(row, 'pending');
+  }
+  $('wizard-progress-text').textContent = t('printer.add.adding');
+  setBusy(true);
+  const rowOf = new Map(chosen.map((row) => [row.printer, row]));
+  const added = await addDiscovered(chosen.map((row) => row.printer), {
+    probe: api.probePrinter,
+    add: api.addPrinter,
+    isCancelled: () => run !== discoverRun,
+    onState: (printer, state, err) => {
+      if (run === discoverRun) {
+        setRowState(rowOf.get(printer), state, err);
+      }
+    },
+  });
+  // Queues added before a cancel still need to show up in the main list.
+  if (added.length > 0) {
+    onChange();
+  }
+  if (run !== discoverRun) {
+    return;
+  }
+  $('wizard-progress-text').textContent = t('printer.add.busy');
+  $('wizard-add-selected').hidden = true;
+  $('wizard-select-all').parentElement.hidden = true;
+  $('wizard-cancel').textContent = t('printer.add.close');
+  setBusy(false);
 }
 
 async function discover() {
@@ -122,8 +206,7 @@ async function discover() {
     if (printers.length === 0) {
       $('wizard-discover-empty').hidden = false;
     } else {
-      $('wizard-discovered').replaceChildren(...printers.map(discoveredItem));
-      $('wizard-discovered').hidden = false;
+      showDiscovered(printers);
     }
   } catch (err) {
     if (run !== discoverRun) {
@@ -211,6 +294,8 @@ export function initPrinterWizard({ errorText: errorTextFn, onChange: onChangeFn
   $('wizard-cancel').addEventListener('click', () => dialog.close());
   $('wizard-find').addEventListener('click', findPrinter);
   $('wizard-discover').addEventListener('click', discover);
+  $('wizard-add-selected').addEventListener('click', addSelected);
+  $('wizard-select-all').addEventListener('change', (event) => setAllChecked(event.target.checked));
   $('wizard-add').addEventListener('click', addPrinter);
   $('wizard-address').addEventListener('keydown', pressedEnter(findPrinter));
   $('wizard-address').addEventListener('input', () => {

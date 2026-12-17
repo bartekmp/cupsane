@@ -100,7 +100,7 @@ function isEncryptedError(err) {
 }
 
 // Strips encryption with qpdf (no shell). qpdf cannot read stdin, so the input goes through a private temp dir.
-// The password is passed only as a file (never argv or env) and is never put into an error.
+// The password is passed to qpdf on stdin (never argv, env or a file) and is never put into an error.
 // Throws PasswordRequiredError / PasswordWrongError when the password is the problem;
 // any other failure (e.g. qpdf missing) is a plain ConversionError.
 async function decryptPdf(buffer, password) {
@@ -108,18 +108,19 @@ async function decryptPdf(buffer, password) {
   try {
     const inputPath = path.join(tmpDir, 'input.pdf');
     await fs.writeFile(inputPath, buffer);
+    // The password goes to qpdf on stdin ("--password-file=-"): never argv, env or disk.
     const args = ['--decrypt', inputPath, '-'];
     if (password) {
-      const passwordPath = path.join(tmpDir, 'password');
-      await fs.writeFile(passwordPath, password, { mode: 0o600 });
-      args.unshift(`--password-file=${passwordPath}`);
+      args.unshift('--password-file=-');
     }
-    const { stdout } = await execFileAsync('qpdf', args, {
+    const run = execFileAsync('qpdf', args, {
       encoding: 'buffer',
       timeout: 30_000,
       killSignal: 'SIGKILL',
       maxBuffer: buffer.length * 2,
     });
+    run.child.stdin.end(password ? `${password}\n` : '');
+    const { stdout } = await run;
     return stdout;
   } catch (err) {
     // qpdf exit code 3 means "succeeded with warnings".

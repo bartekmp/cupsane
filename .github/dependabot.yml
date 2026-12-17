@@ -1,0 +1,43 @@
+# Monthly, one grouped PR per ecosystem. Base images are pinned by digest; Dependabot bumps the digest.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ["/print", "/scan", "/webapp"]
+    schedule:
+      interval: monthly
+      timezone: Europe/Warsaw
+    labels: [dependencies]
+    assignees: [bartekmp]
+    commit-message:
+      prefix: "fix(deps)"
+    groups:
+      docker-major:
+        update-types: [major]
+      docker:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /webapp
+    schedule:
+      interval: monthly
+      timezone: Europe/Warsaw
+    labels: [dependencies]
+    assignees: [bartekmp]
+    commit-message:
+      prefix: "fix(deps)"
+    groups:
+      npm:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Warsaw
+    labels: [dependencies]
+    assignees: [bartekmp]
+    commit-message:
+      prefix: "fix(deps)"
+    groups:
+      actions:
+        patterns: ["*"]

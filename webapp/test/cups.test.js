@@ -534,8 +534,9 @@ test('parseSupplies tolerates missing and malformed values', () => {
   assert.deepEqual(parseSupplies(''), []);
   assert.deepEqual(parseSupplies(`${SUPPLIES_HEADER}\n`), []);
   assert.deepEqual(parseSupplies('marker-names\n"X"\n'), []);
-  const csv = `${SUPPLIES_HEADER}\nX,abc,red,toner,zz\nY,150,#000000,toner,\nZ,40,red,toner,\n`;
-  assert.deepEqual(parseSupplies(csv), [
+  assert.deepEqual(parseSupplies(`${SUPPLIES_HEADER}\nX,abc,red,toner,zz\n`), []);
+  assert.deepEqual(parseSupplies(`${SUPPLIES_HEADER}\nY,150,#000000,toner,\n`), []);
+  assert.deepEqual(parseSupplies(`${SUPPLIES_HEADER}\nZ,40,red,toner,\n`), [
     { name: 'Z', type: 'toner', color: null, level: 40, low: false },
   ]);
 });

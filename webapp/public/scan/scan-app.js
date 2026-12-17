@@ -37,6 +37,12 @@ function remember() {
   writeScanSettings(localStorage, saved);
 }
 
+// Only the choice of scanner; its settings are saved when the user changes one.
+function rememberDevice() {
+  saved.lastDevice = state.device;
+  writeScanSettings(localStorage, saved);
+}
+
 // ---------- rendering ----------
 
 // An <option>; known values get a translation key so a language switch relabels them.
@@ -144,7 +150,7 @@ async function loadOptions() {
   renderSettings();
   renderPreview();
   renderSave();
-  remember();
+  // Not remembered: a value the scanner does not offer right now must stay saved.
 }
 
 async function loadDevices({ refresh = false } = {}) {
@@ -209,7 +215,10 @@ function onAreaChange() {
 }
 
 function bindSettings() {
-  $('scan-device').addEventListener('change', (event) => selectDevice(event.target.value));
+  $('scan-device').addEventListener('change', (event) => {
+    selectDevice(event.target.value);
+    rememberDevice();
+  });
   $('scan-refresh').addEventListener('click', () => loadDevices({ refresh: true }));
 
   $('scan-source').addEventListener('change', (event) => {

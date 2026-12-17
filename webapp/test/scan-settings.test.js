@@ -169,3 +169,11 @@ test('defaultScanName uses local time with zero padding', () => {
   assert.equal(defaultScanName(new Date(2026, 0, 5, 7, 3)), 'scan-2026-01-05_07-03');
   assert.equal(defaultScanName(new Date(2026, 11, 31, 23, 59)), 'scan-2026-12-31_23-59');
 });
+
+test('restoreScanSettings leaves the saved entry alone and applies it once offered again', () => {
+  const saved = { mode: 'Color', resolution: 300 };
+  const reduced = { ...OPTIONS, resolutions: [75, 150], defaults: { ...OPTIONS.defaults, resolution: 75 } };
+  assert.equal(restoreScanSettings(reduced, saved).resolution, 75);
+  assert.deepEqual(saved, { mode: 'Color', resolution: 300 });
+  assert.equal(restoreScanSettings(OPTIONS, saved).resolution, 300);
+});

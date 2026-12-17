@@ -50,6 +50,12 @@ function registerStatic(app) {
   });
 }
 
+// A reverse proxy picks the starting module per hostname with this header.
+function startModule(request, config) {
+  const value = String(request.headers['x-cupsane-start'] || '').toLowerCase();
+  return ['print', 'scan'].includes(value) && config.modules.includes(value) ? value : null;
+}
+
 export function buildApp(config, deps, { logger = false } = {}) {
   deps = { requester: describeRequester, ...deps };
   const app = Fastify({ logger });
@@ -60,9 +66,10 @@ export function buildApp(config, deps, { logger = false } = {}) {
   registerErrorHandler(app);
 
   app.get('/api/health', async () => ({ ok: true }));
-  app.get('/api/config', async () => ({
+  app.get('/api/config', async (request) => ({
     modules: config.modules,
     ocr: deps.ocrAvailable === true,
+    start: startModule(request, config),
   }));
   if (config.modules.includes('print')) {
     registerRoutes(app, config, deps);

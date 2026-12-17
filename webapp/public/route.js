@@ -1,18 +1,11 @@
-// Which view to open first, based on the URL path. `modules` is the enabled modules list.
-export function viewForPath(pathname, modules) {
+// Which view to open first. `modules` is the enabled modules list, `start` the
+// module the server was asked to start in (or null). An explicit path wins.
+export function viewForPath(pathname, modules, start = null) {
   const path = pathname.replace(/\/+$/, '');
-  if (path === '/scan' && modules.includes('scan')) {
-    return 'scan';
-  }
-  if (path === '/print' && modules.includes('print')) {
-    return 'print';
+  for (const module of [path.slice(1), start]) {
+    if ((module === 'print' || module === 'scan') && modules.includes(module)) {
+      return module;
+    }
   }
   return modules.includes('print') ? 'print' : 'scan';
-}
-
-const VIEW_PATHS = { print: '/print', history: '/print', scan: '/scan', scans: '/scan' };
-
-// Address-bar path of a view: only the module is in the URL, not the tab.
-export function pathForView(view) {
-  return VIEW_PATHS[view];
 }

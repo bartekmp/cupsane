@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewForPath, pathForView } from '../public/route.js';
+import { viewForPath } from '../public/route.js';
 
 const BOTH = ['print', 'scan'];
 
@@ -22,9 +22,14 @@ test('viewForPath ignores a path whose module is disabled', () => {
   assert.equal(viewForPath('/print', ['scan']), 'scan');
 });
 
-test('pathForView maps views to their module path', () => {
-  assert.equal(pathForView('print'), '/print');
-  assert.equal(pathForView('history'), '/print');
-  assert.equal(pathForView('scan'), '/scan');
-  assert.equal(pathForView('scans'), '/scan');
+test('viewForPath uses start when the path does not pick a module', () => {
+  assert.equal(viewForPath('/', BOTH, 'scan'), 'scan');
+  assert.equal(viewForPath('/', BOTH, 'print'), 'print');
+  assert.equal(viewForPath('/', ['print'], 'scan'), 'print');
+  assert.equal(viewForPath('/', BOTH, null), 'print');
+});
+
+test('viewForPath: an explicit path wins over start', () => {
+  assert.equal(viewForPath('/print', BOTH, 'scan'), 'print');
+  assert.equal(viewForPath('/scan', BOTH, 'print'), 'scan');
 });

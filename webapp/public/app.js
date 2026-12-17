@@ -4,7 +4,7 @@ import { renderPdf } from './preview.js';
 import { confirmAction } from './confirm.js';
 import { uploadWithPassword, promptPassword } from './password.js';
 import { initPrinterWizard, openPrinterWizard } from './printer-wizard.js';
-import { viewForPath, pathForView } from './route.js';
+import { viewForPath } from './route.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
 import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
 import {
@@ -790,7 +790,6 @@ function showView(view) {
     }
   }
   updateTabs();
-  history.replaceState(null, '', pathForView(view));
   window.scrollTo(0, 0);
 }
 
@@ -928,7 +927,7 @@ async function init() {
   const config = await loadConfig();
   enabledModules = config.modules;
   applyModules();
-  const initialView = viewForPath(location.pathname, enabledModules);
+  const initialView = viewForPath(location.pathname, enabledModules, config.start);
   if (isModuleOn('scan')) {
     initScan({
       config, showSnackbar, showError, showScans: () => showView('scans'), openPrintQueue,

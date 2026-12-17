@@ -87,6 +87,23 @@ Printing moves files from the queue to History, where they can be printed again.
 - Network (IPP) printers can be added by IP/hostname and removed from the UI. The wizard can also discover printers over mDNS (needs host networking).
 - The Print view shows a job progress strip.
 
+## Two hostnames
+
+To reach the app as `print.example.com` and `scan.example.com`, point both at the same upstream (Caddyfile):
+
+```
+print.example.com {
+	redir / /print
+	reverse_proxy nas:8633
+}
+scan.example.com {
+	redir / /scan
+	reverse_proxy nas:8633
+}
+```
+
+Both hostnames reach the whole app; the path only picks the starting module (a module disabled via `MODULES` is not reachable).
+
 ## Scanning
 
 The `scan` container only runs saned on port 6566. webapp (`MODULES=print,scan`) reaches it via the SANE `net` backend at `SANE_HOST`; it never touches USB.

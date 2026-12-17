@@ -89,20 +89,20 @@ Printing moves files from the queue to History, where they can be printed again.
 
 ## Two hostnames
 
-To reach the app as `print.example.com` and `scan.example.com`, point both at the same upstream (Caddyfile):
+To reach the app as `print.example.com` and `scan.example.com`, point both at the same upstream and tell it the starting module (Caddyfile):
 
 ```
 print.example.com {
-	redir / /print
+	request_header X-Cupsane-Start print
 	reverse_proxy nas:8633
 }
 scan.example.com {
-	redir / /scan
+	request_header X-Cupsane-Start scan
 	reverse_proxy nas:8633
 }
 ```
 
-Both hostnames reach the whole app; the path only picks the starting module (a module disabled via `MODULES` is not reachable).
+Both hostnames reach the whole app; the header only picks the starting module (a module disabled via `MODULES` is not reachable). `/print` and `/scan` also work directly as paths.
 
 ## Scanning
 

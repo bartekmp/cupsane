@@ -60,3 +60,23 @@ test('unknown /api route returns not_found code', async () => {
   assert.equal(res.statusCode, 404);
   assert.equal(res.json().code, 'not_found');
 });
+
+test('GET /print and /scan serve the same page as /', async () => {
+  const app = buildApp(loadConfig({}), fakeDeps());
+  const root = await app.inject('/');
+  assert.equal(root.statusCode, 200);
+  for (const url of ['/print', '/print/', '/scan', '/scan/']) {
+    const res = await app.inject(url);
+    assert.equal(res.statusCode, 200, url);
+    assert.match(res.headers['content-type'], /text\/html/);
+    assert.equal(res.body, root.body);
+  }
+});
+
+test('unknown paths still 404, /api too', async () => {
+  const app = buildApp(loadConfig({}), fakeDeps());
+  assert.equal((await app.inject('/printer')).statusCode, 404);
+  const api = await app.inject('/api/nope');
+  assert.equal(api.statusCode, 404);
+  assert.equal(api.json().code, 'not_found');
+});

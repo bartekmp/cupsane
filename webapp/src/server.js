@@ -37,6 +37,11 @@ function registerStatic(app) {
     app.register(fastifyStatic, { root, prefix, decorateReply: false });
   }
 
+  // Entry URLs: the same page, the path only picks the starting module (client side).
+  for (const entry of ['/print', '/print/', '/scan', '/scan/']) {
+    app.get(entry, (request, reply) => reply.sendFile('index.html'));
+  }
+
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/')) {
       return reply.code(404).send({ code: 'not_found', message: `Route ${request.method} ${request.url} not found` });

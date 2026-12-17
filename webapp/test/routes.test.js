@@ -46,6 +46,10 @@ function fakeCups() {
       calls.push({ name, pdf, options, copies });
       return { jobId: `${name}-${calls.length}` };
     },
+    async getSupplies(name) {
+      if (name !== 'office') throw new InvalidInputError('unknown printer');
+      return [{ name: 'Black Toner', type: 'toner', color: '#000000', level: 60, low: false }];
+    },
     async getJobStates() {
       return new Map([['office-1', { state: 'printing', message: 'warming up', pagesDone: 1 }]]);
     },
@@ -949,4 +953,20 @@ test('reprint to a removed printer returns 404 printer_missing and no new entry'
   assert.equal(res.json().code, 'printer_missing');
   assert.equal(cups.calls.length, 1);
   assert.equal((await history.list()).entries.length, 1);
+});
+
+test('GET printer supplies, not shadowed by /:name routes', async () => {
+  const { app } = await setup();
+  const res = await app.inject('/api/printers/office/supplies');
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), {
+    supplies: [{ name: 'Black Toner', type: 'toner', color: '#000000', level: 60, low: false }],
+  });
+});
+
+test('GET supplies of an unknown printer is a 400', async () => {
+  const { app } = await setup();
+  const res = await app.inject('/api/printers/nope/supplies');
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
 });

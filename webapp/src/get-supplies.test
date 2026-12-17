@@ -1,0 +1,15 @@
+{
+  NAME "Get-Printer-Supplies"
+  OPERATION Get-Printer-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR naturalLanguage attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR keyword requested-attributes marker-names,marker-levels,marker-colors,marker-types,marker-low-levels
+  STATUS successful-ok
+  DISPLAY marker-names
+  DISPLAY marker-levels
+  DISPLAY marker-colors
+  DISPLAY marker-types
+  DISPLAY marker-low-levels
+}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import {
-  createCups, CupsError, InvalidInputError, mapJobState, parseJobStates, runCommand,
+  createCups, CupsError, InvalidInputError, mapJobState, parseJobStates, parseSupplies, runCommand,
 } from '../src/cups.js';
 
 function fakeRun(responses) {
@@ -494,4 +494,62 @@ test('removePrinter rejects an unknown printer', async () => {
     cups.removePrinter('Gone'),
     (err) => err instanceof InvalidInputError && err.message === 'unknown printer: Gone',
   );
+});
+
+const SUPPLIES_HEADER = 'marker-names,marker-levels,marker-colors,marker-types,marker-low-levels';
+
+test('parseSupplies reads a laser printer with one toner', () => {
+  const csv = `${SUPPLIES_HEADER}\n"Black Toner Cartridge",60,#000000,toner,"10"\n`;
+  assert.deepEqual(parseSupplies(csv), [
+    { name: 'Black Toner Cartridge', type: 'toner', color: '#000000', level: 60, low: false },
+  ]);
+});
+
+test('parseSupplies reads a four colour inkjet', () => {
+  const csv = `${SUPPLIES_HEADER}\n"Black,Cyan,Magenta,Yellow","80,50,5,100","#000000,#00FFFF,#FF00FF,#FFFF00","ink-cartridge,ink-cartridge,ink-cartridge,ink-cartridge","10,10,10,10"\n`;
+  const supplies = parseSupplies(csv);
+  assert.deepEqual(supplies.map((s) => [s.name, s.level, s.color, s.low]), [
+    ['Black', 80, '#000000', false],
+    ['Cyan', 50, '#00FFFF', false],
+    ['Magenta', 5, '#FF00FF', true],
+    ['Yellow', 100, '#FFFF00', false],
+  ]);
+});
+
+test('parseSupplies drops unknown levels and non-toner types', () => {
+  const csv = `${SUPPLIES_HEADER}\n"A,B,C,D,E","-1,-2,-3,50,70","#000000,#000000,#000000,#000000,#000000","toner,toner,toner,waste-toner,toner","10,10,10,10,10"\n`;
+  assert.deepEqual(parseSupplies(csv).map((s) => s.name), ['E']);
+});
+
+test('parseSupplies low flag uses the reported low level, else 10', () => {
+  const withLow = `${SUPPLIES_HEADER}\nX,20,#000000,toner,25\n`;
+  assert.equal(parseSupplies(withLow)[0].low, true);
+  const noLow = `${SUPPLIES_HEADER}\nX,10,#000000,toner,\nY,11,#000000,toner,\n`;
+  assert.equal(parseSupplies(noLow)[0].low, true);
+  const noLowAbove = `${SUPPLIES_HEADER}\nY,11,#000000,toner,\n`;
+  assert.equal(parseSupplies(noLowAbove)[0].low, false);
+});
+
+test('parseSupplies tolerates missing and malformed values', () => {
+  assert.deepEqual(parseSupplies(''), []);
+  assert.deepEqual(parseSupplies(`${SUPPLIES_HEADER}\n`), []);
+  assert.deepEqual(parseSupplies('marker-names\n"X"\n'), []);
+  const csv = `${SUPPLIES_HEADER}\nX,abc,red,toner,zz\nY,150,#000000,toner,\nZ,40,red,toner,\n`;
+  assert.deepEqual(parseSupplies(csv), [
+    { name: 'Z', type: 'toner', color: null, level: 40, low: false },
+  ]);
+});
+
+test('getSupplies asks ipptool for the queue and rejects unknown ones', async () => {
+  const run = async (cmd, args) => {
+    if (cmd === 'lpstat' && args[0] === '-r') return { stdout: 'scheduler is running\n', stderr: '' };
+    if (cmd === 'lpstat') return { stdout: 'office\n', stderr: '' };
+    assert.equal(cmd, 'ipptool');
+    assert.equal(args[1], 'ipp://h:631/printers/office');
+    return { stdout: `${SUPPLIES_HEADER}\nBlack,60,#000000,toner,10\n`, stderr: '' };
+  };
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.getSupplies('office'))[0].level, 60);
+  await assert.rejects(cups.getSupplies('nope'), InvalidInputError);
+  await assert.rejects(cups.getSupplies('bad/name'), InvalidInputError);
 });

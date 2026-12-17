@@ -437,6 +437,10 @@ export function registerRoutes(app, config, {
     return cups.getPrinterOptions(request.params.name);
   });
 
+  app.get('/api/printers/:name/supplies', async (request) => {
+    return { supplies: await cups.getSupplies(request.params.name) };
+  });
+
   app.get('/api/history', async () => history.list());
 
   app.get('/api/history/status', async () => {

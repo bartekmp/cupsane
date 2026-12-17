@@ -22,6 +22,7 @@ const MAX_LABEL_LENGTH = 127;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 const GET_JOBS_TEST_FILE = fileURLToPath(new URL('./get-jobs.test', import.meta.url));
+const GET_SUPPLIES_TEST_FILE = fileURLToPath(new URL('./get-supplies.test', import.meta.url));
 const GET_PRINTER_TEST_FILE = fileURLToPath(new URL('./get-printer.test', import.meta.url));
 
 // Hostname or IPv4, optionally with a port.
@@ -32,6 +33,11 @@ const PROBE_TIMEOUT_SECONDS = '5';
 // ipptool -T does not bound the TCP connect (~30 s), so kill it ourselves.
 const PROBE_KILL_MS = 8000;
 const MAX_SUGGESTED_NAME_LENGTH = 40;
+
+// Used when the printer reports no marker-low-levels.
+const DEFAULT_LOW_LEVEL = 10;
+const SUPPLY_TYPE_PATTERN = /^(toner|ink)/i;
+const MARKER_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 // IPP job-state (name or enum number) -> state shown in the History.
 const JOB_STATES = {
@@ -228,6 +234,18 @@ export function createCups({ server, run }) {
     return parseJobStates(stdout);
   }
 
+  // Toner/ink levels the printer reports to its CUPS queue; [] when it reports none.
+  async function getSupplies(name) {
+    assertPrinterName(name);
+    if (!(await printerExists(name))) {
+      throw new InvalidInputError(`unknown printer: ${name}`);
+    }
+    const { stdout } = await runTool('ipptool', [
+      '-c', `ipp://${server}/printers/${name}`, GET_SUPPLIES_TEST_FILE,
+    ]);
+    return parseSupplies(stdout);
+  }
+
   // Asks the printer itself (not the local CUPS server) for its model.
   async function probePrinter(address) {
     if (typeof address !== 'string' || !ADDRESS_PATTERN.test(address)) {
@@ -279,6 +297,7 @@ export function createCups({ server, run }) {
     getPrinterOptions,
     printPdf,
     getJobStates,
+    getSupplies,
     probePrinter,
     addPrinter,
     removePrinter,
@@ -321,6 +340,39 @@ export function parseJobStates(csv) {
     );
   }
   return states;
+}
+
+// Parses `ipptool -c` output of get-supplies.test. Each marker-* column holds
+// one comma-separated value per supply, in the same order.
+export function parseSupplies(csv) {
+  const [header, row] = splitLines(csv).map(parseCsvLine);
+  if (!header || !row) {
+    return [];
+  }
+  const column = (name) => (row[header.indexOf(name)] ?? '').split(',');
+  const names = column('marker-names');
+  const levels = column('marker-levels');
+  const colors = column('marker-colors');
+  const types = column('marker-types');
+  const lowLevels = column('marker-low-levels');
+
+  const supplies = [];
+  names.forEach((name, i) => {
+    const level = /^\d+$/.test(levels[i] ?? '') ? Number(levels[i]) : -1;
+    const type = types[i] ?? '';
+    if (!SUPPLY_TYPE_PATTERN.test(type) || level < 0 || level > 100) {
+      return;
+    }
+    const lowLevel = /^\d+$/.test(lowLevels[i] ?? '') ? Number(lowLevels[i]) : DEFAULT_LOW_LEVEL;
+    supplies.push({
+      name,
+      type,
+      color: MARKER_COLOR_PATTERN.test(colors[i] ?? '') ? colors[i] : null,
+      level,
+      low: level <= lowLevel,
+    });
+  });
+  return supplies;
 }
 
 // Splits one CSV line; fields may be double-quoted, with "" as an escaped quote.

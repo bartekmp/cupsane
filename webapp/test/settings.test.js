@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   readSettings, writeSettings, pickPrinter, restoreLayout, restoreOptionValues,
 } from '../public/settings.js';
+import { mergeSettings, withOverride, withoutOverride } from '../public/overrides.js';
 
 function fakeStorage(initial = {}) {
   const data = { ...initial };
@@ -76,4 +77,40 @@ test('restoreOptionValues keeps saved choices the printer still offers', () => {
 test('restoreOptionValues uses the first choice when there is no default', () => {
   const option = { key: 'MediaType', label: 'Type', default: null, choices: ['Plain', 'Glossy'] };
   assert.deepEqual(restoreOptionValues([option], {}), { MediaType: 'Plain' });
+});
+
+function effectivePrinter(options, defaults, overrides) {
+  const effective = mergeSettings(defaults, overrides);
+  return { ...restoreLayout(effective), optionValues: restoreOptionValues(options, effective.optionValues) };
+}
+
+test('an old full per-printer localStorage entry is read as overrides and loses nothing', () => {
+  const old = { orientation: 'landscape', marginMm: 5, fit: false, imagesPerSheet: 2, optionValues: { Duplex: 'DuplexNoTumble' } };
+  const storage = fakeStorage({ 'webapp.settings': JSON.stringify({ lastPrinter: 'Office', merge: false, printers: { Office: old } }) });
+  const { printers } = readSettings(storage);
+  const defaults = { orientation: 'portrait', marginMm: 20, optionValues: { Duplex: 'None', ColorModel: 'Gray' } };
+  assert.deepEqual(effectivePrinter([DUPLEX, COLOR], defaults, printers.Office), {
+    orientation: 'landscape', marginMm: 5, fit: false, imagesPerSheet: 2,
+    optionValues: { Duplex: 'DuplexNoTumble', ColorModel: 'Gray' },
+  });
+});
+
+test('print effective settings: override, else default, else the printer default', () => {
+  const defaults = { orientation: 'landscape', optionValues: { Duplex: 'DuplexNoTumble' } };
+  const effective = effectivePrinter([DUPLEX, COLOR], defaults, { orientation: 'portrait' });
+  assert.equal(effective.orientation, 'portrait');
+  assert.equal(effective.marginMm, 0);
+  assert.deepEqual(effective.optionValues, { Duplex: 'DuplexNoTumble', ColorModel: 'RGB' });
+});
+
+test('a default option choice the printer does not offer shows the fallback and stays stored', () => {
+  const defaults = { optionValues: { Duplex: 'DuplexTumble' } };
+  assert.equal(effectivePrinter([DUPLEX], defaults, {}).optionValues.Duplex, 'None');
+  assert.deepEqual(defaults, { optionValues: { Duplex: 'DuplexTumble' } });
+});
+
+test('a changed option stores only that choice; save as default clears the printer overrides', () => {
+  const printers = withOverride({ Office: { fit: false } }, 'Office', { optionValues: { Duplex: 'DuplexNoTumble' } });
+  assert.deepEqual(printers, { Office: { fit: false, optionValues: { Duplex: 'DuplexNoTumble' } } });
+  assert.deepEqual(withoutOverride(printers, 'Office'), {});
 });

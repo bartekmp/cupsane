@@ -84,6 +84,14 @@ export function getSupplies(name) {
   return request('GET', `/api/printers/${encodeURIComponent(name)}/supplies`);
 }
 
+export function getPrintDefaults() {
+  return request('GET', '/api/print/defaults');
+}
+
+export function putPrintDefaults(printer, settings) {
+  return request('PUT', '/api/print/defaults', { json: { printer, settings } });
+}
+
 export function discoverPrinters() {
   return request('GET', '/api/printers/discover');
 }

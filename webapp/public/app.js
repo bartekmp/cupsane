@@ -5,6 +5,7 @@ import { confirmAction } from './confirm.js';
 import { uploadWithPassword, promptPassword } from './password.js';
 import { initPrinterWizard, openPrinterWizard } from './printer-wizard.js';
 import { viewForPath } from './route.js';
+import { mergeSettings, withOverride, withoutOverride, hasOverride } from './overrides.js';
 import { loadSupplies } from './supplies.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
 import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
@@ -52,20 +53,79 @@ function rememberGlobal() {
   writeSettings(localStorage, saved);
 }
 
-function rememberPrinterSettings() {
+// Two tiers (see overrides.js): the server's defaults per printer, shared by everyone,
+// and this browser's overrides (saved.printers), which hold only the fields the user changed.
+let printDefaults = {}; // printer name -> settings
+
+// A failed load is no blocking error: the printers just have no defaults.
+async function loadPrintDefaults() {
+  try {
+    printDefaults = (await api.getPrintDefaults()).printers;
+  } catch (err) {
+    console.warn('Cannot load print defaults', err);
+  }
+}
+
+// `changes` are the settings the user just changed, e.g. rememberPrinterSettings({ fit }).
+// Never called after restoring settings, so a fallback is never saved.
+function rememberPrinterSettings(changes) {
   if (!state.printer) {
     return;
   }
-  const previous = saved.printers[state.printer];
-  saved.printers[state.printer] = {
+  saved.printers = withOverride(saved.printers, state.printer, changes);
+  writeSettings(localStorage, saved);
+  renderDefaultButtons();
+}
+
+function renderDefaultButtons() {
+  $('print-defaults').hidden = !state.printer;
+  $('print-reset').hidden = !hasOverride(saved.printers, state.printer);
+}
+
+// Shows the effective settings of the selected printer: override, else default, else its own default.
+function applyEffectiveSettings() {
+  const effective = mergeSettings(printDefaults[state.printer], saved.printers[state.printer]);
+  state.optionValues = restoreOptionValues(state.options, effective.optionValues);
+  applyLayout(restoreLayout(effective));
+  renderOptions();
+  renderDefaultButtons();
+  jobChanged();
+}
+
+async function saveAsDefault() {
+  const confirmed = await confirmAction({
+    title: t('defaults.confirmTitle'),
+    text: t('defaults.print.confirmText'),
+    confirmLabel: t('defaults.confirm'),
+  });
+  if (!confirmed || !state.printer) {
+    return;
+  }
+  const printer = state.printer;
+  const settings = {
     orientation: state.orientation,
     marginMm: state.marginMm,
     fit: state.fit,
     imagesPerSheet: state.imagesPerSheet,
-    // Merge keeps choices for options the printer did not report this time.
-    optionValues: { ...previous?.optionValues, ...state.optionValues },
+    optionValues: { ...state.optionValues },
   };
+  try {
+    await api.putPrintDefaults(printer, settings);
+  } catch (err) {
+    showError(err);
+    return;
+  }
+  printDefaults[printer] = settings;
+  saved.printers = withoutOverride(saved.printers, printer);
   writeSettings(localStorage, saved);
+  renderDefaultButtons();
+  showSnackbar(t('defaults.saved'));
+}
+
+function resetToDefaults() {
+  saved.printers = withoutOverride(saved.printers, state.printer);
+  writeSettings(localStorage, saved);
+  applyEffectiveSettings();
 }
 
 function applyLayout({ orientation, marginMm, fit, imagesPerSheet }) {
@@ -500,11 +560,7 @@ async function loadOptions() {
   }
   // An option without choices has nothing to send (its default is null).
   state.options = limitPageSizes(options).filter((option) => option.choices.length > 0);
-  const remembered = saved.printers[printer];
-  state.optionValues = restoreOptionValues(state.options, remembered?.optionValues);
-  applyLayout(restoreLayout(remembered));
-  renderOptions();
-  jobChanged();
+  applyEffectiveSettings();
 }
 
 async function loadPrinters(selectName) {
@@ -612,29 +668,31 @@ function bindSettings() {
       loadSupplies(state.printer);
     }
   });
+  $('print-save-default').addEventListener('click', saveAsDefault);
+  $('print-reset').addEventListener('click', resetToDefaults);
   $('copies').addEventListener('change', (event) => {
     state.copies = readNumber(event.target, 1);
     jobChanged();
   });
   $('orientation').addEventListener('change', (event) => {
     state.orientation = event.target.value;
-    rememberPrinterSettings();
+    rememberPrinterSettings({ orientation: state.orientation });
     jobChanged();
   });
   $('margins').addEventListener('change', (event) => {
     state.marginMm = readNumber(event.target, 0);
-    rememberPrinterSettings();
+    rememberPrinterSettings({ marginMm: state.marginMm });
     jobChanged();
   });
   $('fit').addEventListener('change', (event) => {
     state.fit = event.target.checked;
-    rememberPrinterSettings();
+    rememberPrinterSettings({ fit: state.fit });
     jobChanged();
   });
   $('images-per-sheet').addEventListener('change', (event) => {
     state.imagesPerSheet = Number(event.target.value);
     updateImagesPerSheetHelp();
-    rememberPrinterSettings();
+    rememberPrinterSettings({ imagesPerSheet: state.imagesPerSheet });
     jobChanged();
   });
   $('merge').addEventListener('change', (event) => {
@@ -644,8 +702,9 @@ function bindSettings() {
     jobChanged();
   });
   $('printer-options').addEventListener('change', (event) => {
-    state.optionValues[event.target.dataset.key] = event.target.value;
-    rememberPrinterSettings();
+    const { key } = event.target.dataset;
+    state.optionValues[key] = event.target.value;
+    rememberPrinterSettings({ optionValues: { [key]: event.target.value } });
     jobChanged();
   });
 }
@@ -951,6 +1010,7 @@ async function init() {
   state.merge = saved.merge;
   $('merge').checked = saved.merge;
   updateImagesPerSheetHelp();
+  await loadPrintDefaults();
   await Promise.all([refreshFiles({ force: true }), loadPrinters()]);
   setInterval(() => refreshFiles(), POLL_INTERVAL_MS);
 }

@@ -109,3 +109,33 @@ test('rejects when the socket cannot be created', async () => {
     /no interface/,
   );
 });
+
+test('late response and error after settling are ignored', async () => {
+  const socket = fakeMdns();
+  const printers = await run(socket);
+  assert.deepEqual(printers, []);
+  assert.doesNotThrow(() => {
+    socket.respond([ptr('Late')], [srv('Late', 'late.local'), a('late.local', '10.0.0.7')]);
+    socket.emit('error', new Error('late'));
+  });
+  assert.equal(socket.queries.length, 1);
+});
+
+test('a query that throws rejects once and destroys the socket', async () => {
+  const socket = fakeMdns();
+  socket.query = () => { throw new Error('send failed'); };
+  await assert.rejects(run(socket), /send failed/);
+  assert.equal(socket.destroyed, true);
+});
+
+test('a responder that keeps emitting still resolves at the timeout', async () => {
+  const socket = fakeMdns();
+  const ticker = setInterval(() => socket.respond([ptr('Chatty')]), 5);
+  const started = Date.now();
+  try {
+    await run(socket);
+  } finally {
+    clearInterval(ticker);
+  }
+  assert.ok(Date.now() - started < 500);
+});

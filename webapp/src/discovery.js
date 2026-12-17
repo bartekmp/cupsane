@@ -2,6 +2,7 @@ import mdns from 'multicast-dns';
 
 const SERVICE = '_ipp._tcp.local';
 const SERVICE_SUFFIX = `.${SERVICE}`;
+const MAX_INSTANCES = 50;
 
 function defaultCreateMdns() {
   return mdns();
@@ -27,7 +28,7 @@ function buildPrinters(found) {
     if (!address) {
       continue;
     }
-    const name = instance.endsWith(SERVICE_SUFFIX)
+    const name = instance.toLowerCase().endsWith(SERVICE_SUFFIX)
       ? instance.slice(0, -SERVICE_SUFFIX.length)
       : instance;
     const model = found.txt.get(instance.toLowerCase()) ?? '';
@@ -94,7 +95,9 @@ export async function discoverPrinters({ timeoutMs = 3000, createMdns = defaultC
     function record(answer) {
       const key = answer.name.toLowerCase();
       if (answer.type === 'PTR' && answer.name.toLowerCase() === SERVICE) {
-        found.instances.add(answer.data);
+        if (found.instances.size < MAX_INSTANCES) {
+          found.instances.add(answer.data);
+        }
       } else if (answer.type === 'SRV') {
         found.srv.set(key, answer.data);
       } else if (answer.type === 'TXT') {
@@ -127,10 +130,10 @@ export async function discoverPrinters({ timeoutMs = 3000, createMdns = defaultC
       if (finished) {
         return;
       }
-      for (const answer of [...response.answers, ...(response.additionals ?? [])]) {
-        record(answer);
-      }
       try {
+        for (const answer of [...response.answers, ...(response.additionals ?? [])]) {
+          record(answer);
+        }
         askForMissing();
       } catch (err) {
         finish(err);

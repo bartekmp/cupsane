@@ -11,6 +11,7 @@ let errorText;
 let onChange;
 let uri = '';
 let busy = false;
+let discoverRun = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -84,12 +85,19 @@ function discoveredItem(printer) {
   title.className = 'small';
   title.textContent = printer.name;
   const detail = document.createElement('div');
-  detail.textContent = [`${printer.address}:${printer.port}`, printer.model].filter(Boolean).join(' - ');
+  const model = printer.model.trim();
+  const showModel = model !== '' && model.toLowerCase() !== printer.name.trim().toLowerCase();
+  detail.textContent = [`${printer.address}:${printer.port}`, showModel ? model : ''].filter(Boolean).join(' - ');
   text.append(title, detail);
   item.append(text);
 
   item.addEventListener('click', () => pickPrinter(printer));
-  item.addEventListener('keydown', pressedEnter(() => pickPrinter(printer)));
+  item.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      pickPrinter(printer);
+    }
+  });
   return item;
 }
 
@@ -102,10 +110,15 @@ async function discover() {
   setNameError('');
   $('wizard-selection').hidden = true;
   uri = '';
+  const run = ++discoverRun;
   $('wizard-progress-text').textContent = t('printer.add.discovering');
   setBusy(true);
   try {
     const { printers } = await api.discoverPrinters();
+    // The dialog was closed or reopened meanwhile; drop the stale result.
+    if (run !== discoverRun) {
+      return;
+    }
     if (printers.length === 0) {
       $('wizard-discover-empty').hidden = false;
     } else {
@@ -113,15 +126,21 @@ async function discover() {
       $('wizard-discovered').hidden = false;
     }
   } catch (err) {
+    if (run !== discoverRun) {
+      return;
+    }
     $('wizard-discover-error').textContent = wizardErrorText(err);
     $('wizard-discover-error').hidden = false;
   } finally {
-    $('wizard-progress-text').textContent = t('printer.add.busy');
-    setBusy(false);
+    if (run === discoverRun) {
+      $('wizard-progress-text').textContent = t('printer.add.busy');
+      setBusy(false);
+    }
   }
 }
 
 function resetDialog() {
+  discoverRun++;
   uri = '';
   busy = false;
   $('wizard-address').value = '';

@@ -4,7 +4,7 @@
 import { t, has, getLang } from '../i18n.js';
 import * as api from '../api.js';
 import {
-  readScanSettings, writeScanSettings, restoreScanSettings, pickDevice, presetArea,
+  emptyPreferences, rememberSettings, restoreScanSettings, pickDevice, presetArea,
 } from './scan-settings.js';
 import { initPreview, renderPreview, clearPreview } from './scan-preview.js';
 import { initPages, loadBatch, refreshPagesLanguage } from './scan-pages.js';
@@ -25,22 +25,41 @@ const state = {
   settings: null, // { source, mode, resolution, area, format, quality }
 };
 
-// Settings remembered in localStorage (see scan-settings.js).
-const saved = readScanSettings(localStorage);
+// Settings kept on the server (see scan-settings.js); `saved` is the working copy.
+const SAVE_DELAY_MS = 300;
+let saved = emptyPreferences();
+let saveTimer = null;
 
+// The preferences are loaded once, before the first scanner list; failing is not an error.
+let preferencesLoaded = Promise.resolve();
+
+function loadPreferences() {
+  preferencesLoaded = api.getScanPreferences()
+    .then((preferences) => { saved = preferences; })
+    .catch((err) => console.warn('Cannot load scan preferences', err));
+}
+
+// Updates the copy now and sends it once the user stops changing things (last write wins).
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    api.putScanPreferences(saved).catch((err) => console.warn('Cannot save scan preferences', err));
+  }, SAVE_DELAY_MS);
+}
+
+// Only called for what the user changed, never after restoring settings from the server.
 function remember() {
   if (!state.device || !state.settings) {
     return;
   }
-  saved.lastDevice = state.device;
-  saved.devices[state.device] = { ...state.settings };
-  writeScanSettings(localStorage, saved);
+  saved = rememberSettings(saved, state.device, state.settings);
+  scheduleSave();
 }
 
 // Only the choice of scanner; its settings are saved when the user changes one.
 function rememberDevice() {
-  saved.lastDevice = state.device;
-  writeScanSettings(localStorage, saved);
+  saved = { ...saved, lastDevice: state.device };
+  scheduleSave();
 }
 
 // ---------- rendering ----------
@@ -155,6 +174,7 @@ async function loadOptions() {
 
 async function loadDevices({ refresh = false } = {}) {
   setLoading(true);
+  await preferencesLoaded;
   showUnavailable(null);
   try {
     state.devices = await api.scanDevices({ refresh });
@@ -267,6 +287,7 @@ export function initScan({
   deps = {
     config, showSnackbar, showError, showScans,
   };
+  loadPreferences();
   bindSettings();
   document.addEventListener('visibilitychange', reloadBatchOnReturn);
   window.addEventListener('focus', reloadBatchOnReturn);

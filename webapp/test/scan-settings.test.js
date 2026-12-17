@@ -1,18 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readScanSettings, writeScanSettings, restoreScanSettings, pickDevice, presetArea,
+  emptyPreferences, rememberSettings, restoreScanSettings, pickDevice, presetArea,
   customArea, scanRequestSettings, saveFormats, defaultScanName,
 } from '../public/scan/scan-settings.js';
-
-function fakeStorage(initial = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (key) => (key in data ? data[key] : null),
-    setItem: (key, value) => { data[key] = String(value); },
-  };
-}
 
 const OPTIONS = {
   sources: ['Flatbed', 'ADF'],
@@ -27,27 +18,19 @@ const OPTIONS = {
 
 const FULL_BED = { preset: 'full', x: 0, y: 0, width: 215.9, height: 297 };
 
-test('readScanSettings returns empty settings when nothing or garbage is stored', () => {
-  const empty = { lastDevice: '', devices: {} };
-  assert.deepEqual(readScanSettings(fakeStorage()), empty);
-  assert.deepEqual(readScanSettings(fakeStorage({ 'webapp.scanSettings': '{oops' })), empty);
-  assert.deepEqual(readScanSettings(fakeStorage({ 'webapp.scanSettings': '[1]' })), empty);
+test('rememberSettings keeps each device separately and remembers the last one', () => {
+  let preferences = emptyPreferences();
+  preferences = rememberSettings(preferences, 'net:host:a', { mode: 'Gray', resolution: 150 });
+  preferences = rememberSettings(preferences, 'net:host:b', { mode: 'Color', resolution: 600 });
+  assert.equal(preferences.lastDevice, 'net:host:b');
+  assert.equal(restoreScanSettings(OPTIONS, preferences.devices['net:host:a']).mode, 'Gray');
+  assert.equal(restoreScanSettings(OPTIONS, preferences.devices['net:host:b']).resolution, 600);
 });
 
-test('writeScanSettings keeps each device separately and remembers the last one', () => {
-  const storage = fakeStorage();
-  const settings = {
-    lastDevice: 'net:host:b',
-    devices: {
-      'net:host:a': { mode: 'Gray', resolution: 150 },
-      'net:host:b': { mode: 'Color', resolution: 600 },
-    },
-  };
-  writeScanSettings(storage, settings);
-  const read = readScanSettings(storage);
-  assert.deepEqual(read, settings);
-  assert.equal(restoreScanSettings(OPTIONS, read.devices['net:host:a']).mode, 'Gray');
-  assert.equal(restoreScanSettings(OPTIONS, read.devices['net:host:b']).resolution, 600);
+test('rememberSettings does not change the preferences it was given', () => {
+  const before = emptyPreferences();
+  rememberSettings(before, 'a', { mode: 'Gray' });
+  assert.deepEqual(before, { lastDevice: '', devices: {} });
 });
 
 test('pickDevice prefers the last device, then the first one', () => {

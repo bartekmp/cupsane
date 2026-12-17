@@ -10,6 +10,7 @@ import { createStore } from '../src/store.js';
 import { toPdf } from '../src/convert.js';
 import { createBatch } from '../src/scan/batch.js';
 import { createLibrary } from '../src/scan/library.js';
+import { createPreferences } from '../src/scan/preferences.js';
 import { ScannerBusyError, ScannerUnreachableError, createScanner } from '../src/scan/sane.js';
 
 const DEVICE = 'net:localhost:hpaio:/usb/Scanner?serial=1';
@@ -57,8 +58,9 @@ async function setup({
   };
   const batch = createBatch(path.join(dataDir, 'scan-batch'));
   const library = createLibrary(config.scansDir);
+  const preferences = createPreferences(dataDir);
   const deps = {
-    scanner, batch: wrapBatch(batch), library, ocrAvailable, convert: { toPdf }, cups: {},
+    scanner, batch: wrapBatch(batch), library, preferences, ocrAvailable, convert: { toPdf }, cups: {},
   };
   if (modules.includes('print')) {
     deps.store = createStore(dataDir);
@@ -436,4 +438,31 @@ test('POST /api/scans/:id/print is 404 not_found without the print module', asyn
   const res = await post(app, `/api/scans/${entry.id}/print`);
   assert.equal(res.statusCode, 404);
   assert.equal(res.json().code, 'not_found');
+});
+
+test('GET /api/scan/preferences is empty at first, PUT then GET returns what was stored', async () => {
+  const { app } = await setup();
+  const first = await app.inject('/api/scan/preferences');
+  assert.equal(first.statusCode, 200);
+  assert.deepEqual(first.json(), { lastDevice: '', devices: {} });
+
+  const payload = { lastDevice: 'net:a', devices: { 'net:a': { mode: 'Gray', resolution: 300, junk: 1 } } };
+  const put = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload });
+  assert.equal(put.statusCode, 204);
+  const second = await app.inject('/api/scan/preferences');
+  assert.deepEqual(second.json(), { lastDevice: 'net:a', devices: { 'net:a': { mode: 'Gray', resolution: 300 } } });
+});
+
+test('PUT /api/scan/preferences rejects a bad body with 400 invalid_request', async () => {
+  const { app } = await setup();
+  const res = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload: { devices: [] } });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+});
+
+test('PUT /api/scan/preferences rejects an oversized body', async () => {
+  const { app } = await setup();
+  const payload = { lastDevice: 'x'.repeat(70 * 1024), devices: {} };
+  const res = await app.inject({ method: 'PUT', url: '/api/scan/preferences', payload });
+  assert.equal(res.statusCode, 413);
 });

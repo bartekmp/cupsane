@@ -1,7 +1,5 @@
-// Scan settings remembered in the browser, kept per scanner; the last scanner
-// is remembered too. Pure functions, so they can be tested without a DOM.
-
-const STORAGE_KEY = 'webapp.scanSettings';
+// Scan settings kept per scanner on the server (/api/scan/preferences); the last
+// scanner is kept too. Pure functions, so they can be tested without a DOM.
 
 // UI copy of the server's save formats (src/scan/output.js FORMATS): format -> qualities.
 export const SCAN_FORMATS = {
@@ -42,28 +40,16 @@ const PAPER_AREAS = {
 
 export const AREA_PRESETS = ['a4', 'letter', 'full', 'custom'];
 
-function emptySettings() {
+export function emptyPreferences() {
   return { lastDevice: '', devices: {} };
 }
 
-export function readScanSettings(storage) {
-  let parsed;
-  try {
-    parsed = JSON.parse(storage.getItem(STORAGE_KEY));
-  } catch {
-    return emptySettings();
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return emptySettings();
-  }
+// Preferences with `settings` stored for `device`, which becomes the last one used.
+export function rememberSettings(preferences, device, settings) {
   return {
-    lastDevice: typeof parsed.lastDevice === 'string' ? parsed.lastDevice : '',
-    devices: parsed.devices && typeof parsed.devices === 'object' ? parsed.devices : {},
+    lastDevice: device,
+    devices: { ...preferences.devices, [device]: { ...settings } },
   };
-}
-
-export function writeScanSettings(storage, settings) {
-  storage.setItem(STORAGE_KEY, JSON.stringify(settings));
 }
 
 // Id of the scanner to select: the last used one if it still exists, else the first ('' when none).

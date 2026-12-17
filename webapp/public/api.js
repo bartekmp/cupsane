@@ -151,6 +151,14 @@ export function scanDevices({ refresh = false } = {}) {
   return request('GET', refresh ? '/api/scan/devices?refresh=1' : '/api/scan/devices');
 }
 
+export function getScanPreferences() {
+  return request('GET', '/api/scan/preferences');
+}
+
+export function putScanPreferences(preferences) {
+  return request('PUT', '/api/scan/preferences', { json: preferences });
+}
+
 export function scanOptions(device) {
   return request('GET', `/api/scan/options?device=${encodeURIComponent(device)}`);
 }

@@ -9,7 +9,9 @@ import { renderPage } from './render.js';
 import { createLimiter } from './limiter.js';
 import { buildOutputs, checkOutputRequest } from './output.js';
 import { sanitizeName } from './library.js';
+import { sanitizePreferences } from './preferences.js';
 
+const MAX_PREFERENCES_BYTES = 64 * 1024;
 const IMAGE_SIZES = { thumb: 320, full: 2000 };
 const LIBRARY_THUMB_SIZE = 320;
 // A 600 dpi page decodes to ~100 MB of pixels per render step; cap parallel renders.
@@ -125,7 +127,7 @@ function checkIds(body) {
 }
 
 export function registerScanRoutes(app, config, {
-  scanner, batch, library, store, convert, ocrAvailable,
+  scanner, batch, library, preferences, store, convert, ocrAvailable,
 }) {
   const limitRender = createLimiter(MAX_PARALLEL_RENDERS);
 
@@ -155,6 +157,17 @@ export function registerScanRoutes(app, config, {
     const { device, settings } = request.body;
     const scanned = await scanner.scan(device, settings);
     return batch.add(scanned);
+  });
+
+  app.get('/api/scan/preferences', async () => preferences.get());
+
+  app.put('/api/scan/preferences', { bodyLimit: MAX_PREFERENCES_BYTES }, async (request, reply) => {
+    const clean = sanitizePreferences(request.body);
+    if (!clean) {
+      throw new InvalidRequestError('invalid scan preferences');
+    }
+    await preferences.set(clean);
+    return reply.code(204).send();
   });
 
   app.get('/api/scan/batch', async () => batch.list());

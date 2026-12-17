@@ -119,6 +119,8 @@ async function decryptPdf(buffer, password) {
       killSignal: 'SIGKILL',
       maxBuffer: buffer.length * 2,
     });
+    // If qpdf is missing or exits early, writing to stdin emits EPIPE; the run promise reports the failure.
+    run.child.stdin.on('error', () => {});
     run.child.stdin.end(password ? `${password}\n` : '');
     const { stdout } = await run;
     return stdout;

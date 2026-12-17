@@ -234,3 +234,20 @@ test('right password decrypts the pdf', { skip: !hasQpdf }, async () => {
   const doc = await PDFDocument.load(new Uint8Array(result.pdf));
   assert.equal(doc.getPageCount(), 2);
 });
+
+test('qpdf exiting before it reads the password rejects with ConversionError and does not crash', async () => {
+  const binDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fake-qpdf-'));
+  await fs.writeFile(path.join(binDir, 'qpdf'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${binDir}:${originalPath}`;
+  try {
+    // A password bigger than the pipe buffer makes the write to the dead child fail with EPIPE.
+    await assert.rejects(
+      toPdf(await fixture('encrypted-password.pdf'), 'locked.pdf', 'x'.repeat(1_000_000)),
+      (err) => err instanceof ConversionError && !(err instanceof PasswordWrongError),
+    );
+  } finally {
+    process.env.PATH = originalPath;
+    await fs.rm(binDir, { recursive: true, force: true });
+  }
+});

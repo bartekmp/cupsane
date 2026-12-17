@@ -1,10 +1,13 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
+
+const execFileAsync = promisify(execFile);
 
 export const MAX_IMAGE_PIXELS = 100_000_000;
 
@@ -56,14 +59,51 @@ export async function toPdf(buffer, filename) {
 }
 
 // pdf-lib ignores byteOffset on pooled Buffers; new Uint8Array(buffer) is an unpooled copy.
+// Encrypted PDFs (e.g. owner-password restrictions only) are decrypted first, so later stages get a plain file.
 async function loadPdf(buffer) {
+  let pdf = Buffer.from(buffer);
   let doc;
   try {
-    doc = await PDFDocument.load(new Uint8Array(buffer));
+    try {
+      doc = await PDFDocument.load(new Uint8Array(pdf));
+    } catch (err) {
+      if (!isEncryptedError(err)) throw err;
+      pdf = await decryptPdf(pdf);
+      doc = await PDFDocument.load(new Uint8Array(pdf));
+    }
   } catch (err) {
+    if (err instanceof ConversionError) throw err;
     throw new ConversionError('Could not read PDF', err);
   }
-  return { pdf: Buffer.from(buffer), pageCount: doc.getPageCount(), image: null };
+  return { pdf, pageCount: doc.getPageCount(), image: null };
+}
+
+// pdf-lib's EncryptedPDFError is not a distinguishable class at runtime, so match the message.
+function isEncryptedError(err) {
+  return /is encrypted/.test(err.message);
+}
+
+// Strips encryption with qpdf (no shell). qpdf cannot read stdin, so the input goes through a private temp file.
+// Fails if qpdf is missing or the PDF needs a real user password.
+async function decryptPdf(buffer) {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webapp-decrypt-'));
+  try {
+    const inputPath = path.join(tmpDir, 'input.pdf');
+    await fs.writeFile(inputPath, buffer);
+    const { stdout } = await execFileAsync('qpdf', ['--decrypt', inputPath, '-'], {
+      encoding: 'buffer',
+      timeout: 30_000,
+      killSignal: 'SIGKILL',
+      maxBuffer: buffer.length * 2,
+    });
+    return stdout;
+  } catch (err) {
+    // qpdf exit code 3 means "succeeded with warnings".
+    if (err.code === 3 && err.stdout?.length > 0) return err.stdout;
+    throw new ConversionError('PDF is password protected', err);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
 }
 
 async function readImageMetadata(buffer) {

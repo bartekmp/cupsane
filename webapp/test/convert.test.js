@@ -16,6 +16,7 @@ import {
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures');
 const SOFFICE_BIN = process.env.SOFFICE_BIN || 'soffice';
+const hasQpdf = spawnSync('qpdf', ['--version']).status === 0;
 const hasSoffice = spawnSync(SOFFICE_BIN, ['--version']).status === 0;
 
 function fixture(name) {
@@ -202,4 +203,18 @@ test('toPdf of a converted image keeps the original density', async () => {
   const tiff = await solidImage().tiff().withMetadata({ density: 150 }).toBuffer();
   const result = await toPdf(tiff, 'photo.tiff');
   assert.deepEqual(result.image, { dpi: 150 });
+});
+
+test('pdf encrypted with an empty user password is decrypted', { skip: !hasQpdf }, async () => {
+  const result = await toPdf(await fixture('encrypted-empty.pdf'), 'receipt.pdf');
+  assert.equal(result.pageCount, 2);
+  const doc = await PDFDocument.load(new Uint8Array(result.pdf));
+  assert.equal(doc.getPageCount(), 2);
+});
+
+test('pdf needing a user password rejects as password protected', { skip: !hasQpdf }, async () => {
+  await assert.rejects(
+    toPdf(await fixture('encrypted-password.pdf'), 'locked.pdf'),
+    (err) => err instanceof ConversionError && err.message === 'PDF is password protected',
+  );
 });

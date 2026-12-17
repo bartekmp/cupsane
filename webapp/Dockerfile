@@ -6,6 +6,7 @@ RUN apt-get update && \
         sane-utils \
         libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
         fonts-dejavu fonts-liberation \
+        qpdf \
         tini && \
     rm -rf /var/lib/apt/lists/*
 

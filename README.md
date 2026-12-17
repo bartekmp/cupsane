@@ -84,6 +84,9 @@ On k8s, uncomment the `privileged` + `usb-bus` blocks in `k8s/print.yaml`.
 
 Printing moves files from the queue to History, where they can be printed again.
 
+- Network (IPP) printers can be added by IP/hostname and removed from the UI. The wizard can also discover printers over mDNS (needs host networking).
+- The Print view shows a job progress strip.
+
 ## Scanning
 
 The `scan` container only runs saned on port 6566. webapp (`MODULES=print,scan`) reaches it via the SANE `net` backend at `SANE_HOST`; it never touches USB.

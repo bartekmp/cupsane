@@ -22,6 +22,16 @@ const MAX_LABEL_LENGTH = 127;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 const GET_JOBS_TEST_FILE = fileURLToPath(new URL('./get-jobs.test', import.meta.url));
+const GET_PRINTER_TEST_FILE = fileURLToPath(new URL('./get-printer.test', import.meta.url));
+
+// Hostname or IPv4, optionally with a port.
+const ADDRESS_PATTERN = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
+const IPP_URI_PATTERN = /^ipp:\/\/([^/]+)\/ipp\/(print)?$/;
+const IPP_PATHS = ['/ipp/print', '/ipp/'];
+const PROBE_TIMEOUT_SECONDS = '5';
+// ipptool -T does not bound the TCP connect (~30 s), so kill it ourselves.
+const PROBE_KILL_MS = 8000;
+const MAX_SUGGESTED_NAME_LENGTH = 40;
 
 // IPP job-state (name or enum number) -> state shown in the History.
 const JOB_STATES = {
@@ -59,12 +69,13 @@ export class InvalidInputError extends Error {
 
 // Runs a CUPS CLI tool against `server`. Resolves { stdout, stderr };
 // rejects with CupsError(stderr) on non-zero exit, spawn failure or timeout.
-export function runCommand(server, cmd, args, { input } = {}) {
+export function runCommand(server, cmd, args, { input, timeoutMs = RUN_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       // C locale keeps CLI output in English, which the parsers below rely on.
       env: { ...process.env, CUPS_SERVER: server, LANG: 'C', LC_ALL: 'C' },
-      timeout: RUN_TIMEOUT_MS,
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL', // ipptool defers SIGTERM until its connect attempt ends
     });
 
     let stdout = '';
@@ -217,17 +228,75 @@ export function createCups({ server, run }) {
     return parseJobStates(stdout);
   }
 
+  // Asks the printer itself (not the local CUPS server) for its model.
+  async function probePrinter(address) {
+    if (typeof address !== 'string' || !ADDRESS_PATTERN.test(address)) {
+      throw new InvalidInputError('invalid address');
+    }
+    for (const path of IPP_PATHS) {
+      const uri = `ipp://${address}${path}`;
+      try {
+        const { stdout } = await runTool(
+          'ipptool',
+          ['-T', PROBE_TIMEOUT_SECONDS, '-c', uri, GET_PRINTER_TEST_FILE],
+          { timeoutMs: PROBE_KILL_MS },
+        );
+        const model = parseProbedModel(stdout);
+        return { uri, model, suggestedName: suggestPrinterName(model) };
+      } catch (err) {
+        if (!(err instanceof CupsError)) {
+          throw err;
+        }
+      }
+    }
+    throw new CupsError(`Cannot reach a printer at ${address}`);
+  }
+
+  // lpadmin -p overwrites an existing queue, so the name must be free.
+  async function addPrinter(name, uri) {
+    assertPrinterName(name);
+    if (!isIppUri(uri)) {
+      throw new InvalidInputError('invalid printer uri');
+    }
+    if (await printerExists(name)) {
+      throw new InvalidInputError(`printer exists: ${name}`);
+    }
+    await runTool('lpadmin', ['-p', name, '-E', '-v', uri, '-m', 'everywhere']);
+  }
+
+  async function removePrinter(name) {
+    assertPrinterName(name);
+    if (!(await printerExists(name))) {
+      throw new InvalidInputError(`unknown printer: ${name}`);
+    }
+    await runTool('lpadmin', ['-x', name]);
+  }
+
   return {
-    listPrinters, printerExists, renamePrinter, getPrinterOptions, printPdf, getJobStates,
+    listPrinters,
+    printerExists,
+    renamePrinter,
+    getPrinterOptions,
+    printPdf,
+    getJobStates,
+    probePrinter,
+    addPrinter,
+    removePrinter,
   };
 }
 
-export function mapJobState(state, reasons, message) {
+export function mapJobState(state, reasons, message, pagesDone = null) {
   const shownReasons = reasons.filter((reason) => !HIDDEN_REASONS.includes(reason));
   return {
     state: JOB_STATES[String(state)] ?? 'archived',
     message: message || shownReasons.join(', '),
+    pagesDone,
   };
+}
+
+// CUPS leaves the column empty (or absent) until it knows; that is "unknown", not 0 pages.
+function parsePagesDone(value) {
+  return /^\d+$/.test(value) ? Number(value) : null;
 }
 
 // Parses `ipptool -c` output of get-jobs.test: a header row, then one row per job.
@@ -243,7 +312,12 @@ export function parseJobStates(csv) {
     const reasons = job['job-state-reasons'].split(',').filter(Boolean);
     states.set(
       `${queue}-${job['job-id']}`,
-      mapJobState(job['job-state'], reasons, job['job-printer-state-message']),
+      mapJobState(
+        job['job-state'],
+        reasons,
+        job['job-printer-state-message'],
+        parsePagesDone(job['job-impressions-completed']),
+      ),
     );
   }
   return states;
@@ -276,6 +350,27 @@ function parseCsvLine(line) {
   }
   fields.push(field);
   return fields;
+}
+
+function isIppUri(uri) {
+  const match = typeof uri === 'string' ? uri.match(IPP_URI_PATTERN) : null;
+  return Boolean(match) && ADDRESS_PATTERN.test(match[1]);
+}
+
+// First data row of get-printer.test CSV output: model, then queue name.
+function parseProbedModel(csv) {
+  const [, row] = splitLines(csv).map(parseCsvLine);
+  const model = row?.[0];
+  if (!model) {
+    throw new CupsError('printer did not report its model');
+  }
+  return model;
+}
+
+function suggestPrinterName(model) {
+  return model
+    .replace(/[^A-Za-z0-9._@-]+/g, '_')
+    .slice(0, MAX_SUGGESTED_NAME_LENGTH);
 }
 
 function assertPrinterName(name) {

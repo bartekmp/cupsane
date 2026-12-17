@@ -220,6 +220,16 @@ test('runCommand rejects with stderr on non-zero exit', async () => {
   });
 });
 
+test('runCommand kills a hung child even if it ignores SIGTERM', { timeout: 5000 }, async () => {
+  const script = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
+  const started = Date.now();
+  await assert.rejects(
+    runCommand('h:631', process.execPath, ['-e', script], { timeoutMs: 200 }),
+    (err) => err instanceof CupsError && /SIGKILL/.test(err.message),
+  );
+  assert.ok(Date.now() - started < 5000);
+});
+
 test('runCommand rejects with spawn error when binary is missing', async () => {
   await assert.rejects(runCommand('h:631', 'definitely-not-a-real-binary', []), (err) => {
     assert.ok(err instanceof CupsError);
@@ -299,15 +309,15 @@ test('mapJobState maps every IPP job state, named and numeric', () => {
 test('mapJobState prefers the printer message, then shows reasons', () => {
   assert.deepEqual(
     mapJobState('processing-stopped', ['media-empty'], 'Out of paper'),
-    { state: 'failed', message: 'Out of paper' },
+    { state: 'failed', message: 'Out of paper', pagesDone: null },
   );
   assert.deepEqual(
     mapJobState('aborted', ['none', 'document-format-error', 'job-incoming'], ''),
-    { state: 'failed', message: 'document-format-error, job-incoming' },
+    { state: 'failed', message: 'document-format-error, job-incoming', pagesDone: null },
   );
   assert.deepEqual(
     mapJobState('completed', ['job-completed-successfully'], ''),
-    { state: 'done', message: '' },
+    { state: 'done', message: '', pagesDone: null },
   );
 });
 
@@ -320,9 +330,27 @@ test('parseJobStates reads ipptool CSV', () => {
   ].join('\n');
   const states = parseJobStates(csv);
   assert.deepEqual([...states.entries()], [
-    ['ProbePDF-1', { state: 'done', message: '' }],
-    ['Office-12', { state: 'failed', message: 'Out of paper, tray 1' }],
+    ['ProbePDF-1', { state: 'done', message: '', pagesDone: null }],
+    ['Office-12', { state: 'failed', message: 'Out of paper, tray 1', pagesDone: null }],
   ]);
+});
+
+test('parseJobStates reads pages done, or null when the column is empty or missing', () => {
+  const csv = [
+    'job-id,job-state,job-state-reasons,job-printer-state-message,job-printer-uri,job-impressions-completed',
+    '1,processing,none,,ipp://localhost:631/printers/Office,3',
+    '2,pending,none,,ipp://localhost:631/printers/Office,',
+    '',
+  ].join('\n');
+  const states = parseJobStates(csv);
+  assert.equal(states.get('Office-1').pagesDone, 3);
+  assert.equal(states.get('Office-2').pagesDone, null);
+
+  const noColumn = [
+    'job-id,job-state,job-state-reasons,job-printer-state-message,job-printer-uri',
+    '5,processing,none,,ipp://localhost:631/printers/Office',
+  ].join('\n');
+  assert.equal(parseJobStates(noColumn).get('Office-5').pagesDone, null);
 });
 
 test('parseJobStates returns an empty map for header-only output', () => {
@@ -342,7 +370,7 @@ test('getJobStates calls ipptool against the server root', async () => {
   });
   const cups = createCups({ server: 'h:631', run });
   const states = await cups.getJobStates();
-  assert.deepEqual(states.get('Office-7'), { state: 'queued', message: '' });
+  assert.deepEqual(states.get('Office-7'), { state: 'queued', message: '', pagesDone: null });
 });
 
 test('getJobStates rejects with CupsError when ipptool fails', async () => {
@@ -350,4 +378,120 @@ test('getJobStates rejects with CupsError when ipptool fails', async () => {
   const run = fakeRun({ [`ipptool -c ipp://h:631/ ${testFile}`]: new CupsError('connection refused') });
   const cups = createCups({ server: 'h:631', run });
   await assert.rejects(cups.getJobStates(), CupsError);
+});
+
+const GET_PRINTER_TEST_FILE = fileURLToPath(new URL('../src/get-printer.test', import.meta.url));
+const probeKey = (uri) => `ipptool -T 5 -c ${uri} ${GET_PRINTER_TEST_FILE}`;
+const PROBE_OUTPUT = 'printer-make-and-model,printer-name\n"Brother HL-L2350DW series",Brother\n';
+const SCHEDULER = { 'lpstat -r': 'scheduler is running\n' };
+
+test('probePrinter returns uri, model and suggested name from the first path', async () => {
+  const run = fakeRun({ [probeKey('ipp://192.168.0.27/ipp/print')]: PROBE_OUTPUT });
+  const cups = createCups({ server: 'h:631', run });
+  assert.deepEqual(await cups.probePrinter('192.168.0.27'), {
+    uri: 'ipp://192.168.0.27/ipp/print',
+    model: 'Brother HL-L2350DW series',
+    suggestedName: 'Brother_HL-L2350DW_series',
+  });
+});
+
+test('probePrinter bounds each ipptool run with a kill timeout', async () => {
+  const run = fakeRun({ [probeKey('ipp://h/ipp/print')]: PROBE_OUTPUT });
+  await createCups({ server: 'h:631', run }).probePrinter('h');
+  assert.equal(run.calls[0].opts.timeoutMs, 8000);
+});
+
+test('probePrinter falls back to /ipp/ and keeps the port', async () => {
+  const run = fakeRun({
+    [probeKey('ipp://p.lan:632/ipp/print')]: new CupsError('no route'),
+    [probeKey('ipp://p.lan:632/ipp/')]: PROBE_OUTPUT,
+  });
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.probePrinter('p.lan:632')).uri, 'ipp://p.lan:632/ipp/');
+});
+
+test('probePrinter reports an unreachable printer when both paths fail', async () => {
+  const run = fakeRun({
+    [probeKey('ipp://10.0.0.9/ipp/print')]: new CupsError('timeout'),
+    [probeKey('ipp://10.0.0.9/ipp/')]: new CupsError('timeout'),
+  });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.probePrinter('10.0.0.9'),
+    (err) => err instanceof CupsError && err.message === 'Cannot reach a printer at 10.0.0.9',
+  );
+});
+
+test('probePrinter caps the suggested name at 40 characters', async () => {
+  const model = 'A'.repeat(60);
+  const run = fakeRun({
+    [probeKey('ipp://h/ipp/print')]: `printer-make-and-model,printer-name\n${model},x\n`,
+  });
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.probePrinter('h')).suggestedName, 'A'.repeat(40));
+});
+
+test('probePrinter rejects hostile addresses without running anything', async () => {
+  const run = fakeRun({});
+  const cups = createCups({ server: 'h:631', run });
+  for (const address of ['a b', 'x;rm -rf', 'host/../x', 'http://h', '', 'h:123456', undefined]) {
+    await assert.rejects(cups.probePrinter(address), InvalidInputError);
+  }
+  assert.equal(run.calls.length, 0);
+});
+
+test('addPrinter creates a driverless queue after checking the name is free', async () => {
+  const run = fakeRun({
+    ...SCHEDULER,
+    'lpstat -e': 'Office\n',
+    'lpadmin -p Brother -E -v ipp://192.168.0.27/ipp/print -m everywhere': '',
+  });
+  const cups = createCups({ server: 'h:631', run });
+  await cups.addPrinter('Brother', 'ipp://192.168.0.27/ipp/print');
+  assert.deepEqual(run.calls.map((call) => call.cmd), ['lpstat', 'lpstat', 'lpadmin']);
+});
+
+test('addPrinter rejects an existing name and a bad name', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Brother\n' });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.addPrinter('Brother', 'ipp://h/ipp/print'),
+    (err) => err instanceof InvalidInputError && err.message === 'printer exists: Brother',
+  );
+  await assert.rejects(cups.addPrinter('bad name', 'ipp://h/ipp/print'), InvalidInputError);
+  assert.ok(run.calls.every((call) => call.cmd !== 'lpadmin'));
+});
+
+test('addPrinter rejects other uris', async () => {
+  const run = fakeRun({
+    ...SCHEDULER,
+    'lpstat -e': '',
+  });
+  const cups = createCups({ server: 'h:631', run });
+  for (const uri of [
+    'file:///etc/passwd',
+    'http://h/ipp/print',
+    'ipp://h/other',
+    'ipp://h;x/ipp/print',
+    undefined,
+  ]) {
+    await assert.rejects(cups.addPrinter('Pr', uri), InvalidInputError);
+  }
+  assert.ok(run.calls.every((call) => call.cmd !== 'lpadmin'));
+});
+
+test('removePrinter deletes the queue', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Office\n', 'lpadmin -x Office': '' });
+  const cups = createCups({ server: 'h:631', run });
+  await cups.removePrinter('Office');
+  assert.deepEqual(run.calls.at(-1), { cmd: 'lpadmin', args: ['-x', 'Office'], opts: {} });
+});
+
+test('removePrinter rejects an unknown printer', async () => {
+  const run = fakeRun({ ...SCHEDULER, 'lpstat -e': 'Office\n' });
+  const cups = createCups({ server: 'h:631', run });
+  await assert.rejects(
+    cups.removePrinter('Gone'),
+    (err) => err instanceof InvalidInputError && err.message === 'unknown printer: Gone',
+  );
 });

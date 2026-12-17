@@ -33,6 +33,14 @@ class PrinterMissingError extends Error {
   }
 }
 
+// Browsing for printers over mDNS failed (no multicast, socket error).
+class DiscoveryError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DiscoveryError';
+  }
+}
+
 const ERROR_MAP = [
   [UnsupportedTypeError, 415, 'unsupported_type'],
   [ConversionError, 422, 'conversion_failed'],
@@ -44,6 +52,7 @@ const ERROR_MAP = [
   [PrinterMissingError, 404, 'printer_missing'],
   [InvalidInputError, 400, 'invalid_request'],
   [CupsError, 502, 'cups_error'],
+  [DiscoveryError, 502, 'discovery_failed'],
   [InvalidRequestError, 400, 'invalid_request'],
   [ScannerBusyError, 409, 'scanner_busy'],
   [ScannerUnreachableError, 502, 'scanner_unreachable'],
@@ -75,6 +84,27 @@ const renamePrinterSchema = {
     required: ['label'],
     properties: {
       label: { type: 'string', maxLength: 127 },
+    },
+  },
+};
+
+const probePrinterSchema = {
+  body: {
+    type: 'object',
+    required: ['address'],
+    properties: {
+      address: { type: 'string', maxLength: 253 },
+    },
+  },
+};
+
+const addPrinterSchema = {
+  body: {
+    type: 'object',
+    required: ['name', 'uri'],
+    properties: {
+      name: { type: 'string', maxLength: 127 },
+      uri: { type: 'string', maxLength: 512 },
     },
   },
 };
@@ -211,6 +241,11 @@ function historyFilesAndJobs(accepted) {
 // The job(s) CUPS accepted did print, so a history error must not look like a failed print.
 function printReply(reply, { accepted, failure, historyId }) {
   const jobIds = accepted.map((job) => job.cupsJobId);
+  const jobs = accepted.map((job) => ({
+    jobId: job.cupsJobId,
+    name: job.files.map((file) => file.name).join(', '),
+    pageCount: job.pageCount,
+  }));
   if (failure) {
     // Report jobs that were already submitted, so a retry does not print them twice.
     let known = toErrorReply(failure);
@@ -222,9 +257,11 @@ function printReply(reply, { accepted, failure, historyId }) {
     return reply.code(known.status).send({ code: known.code, message, jobIds });
   }
   if (historyId === null) {
-    return { jobIds, historyId: null, historyError: true };
+    return {
+      jobIds, jobs, historyId: null, historyError: true,
+    };
   }
-  return { jobIds, historyId };
+  return { jobIds, jobs, historyId };
 }
 
 function sendDownload(reply, filePath, mime, filename) {
@@ -256,7 +293,7 @@ export async function addToQueue(store, convert, buffer, filename, mime) {
 }
 
 export function registerRoutes(app, config, {
-  store, convert, cups, history, requester,
+  store, convert, cups, history, requester, discoverPrinters,
 }) {
   async function selectedSources({ withOriginals = false } = {}) {
     const selected = (await store.list()).filter((entry) => entry.selected);
@@ -353,6 +390,31 @@ export function registerRoutes(app, config, {
 
   app.get('/api/printers', async () => cups.listPrinters());
 
+  // Before /:name routes so "discover" is not taken for a printer name.
+  app.get('/api/printers/discover', async (request) => {
+    try {
+      return { printers: await discoverPrinters() };
+    } catch (err) {
+      request.log.warn({ err }, 'discovery failed');
+      throw new DiscoveryError(err.message);
+    }
+  });
+
+  app.post('/api/printers/probe', { schema: probePrinterSchema }, async (request) => {
+    return cups.probePrinter(request.body.address);
+  });
+
+  app.post('/api/printers', { schema: addPrinterSchema }, async (request, reply) => {
+    const { name, uri } = request.body;
+    await cups.addPrinter(name, uri);
+    return reply.code(201).send({ name });
+  });
+
+  app.delete('/api/printers/:name', async (request, reply) => {
+    await cups.removePrinter(request.params.name);
+    return reply.code(204).send();
+  });
+
   app.patch('/api/printers/:name', { schema: renamePrinterSchema }, async (request, reply) => {
     await cups.renamePrinter(request.params.name, request.body.label);
     return reply.code(204).send();
@@ -370,7 +432,7 @@ export function registerRoutes(app, config, {
     const result = {};
     for (const entry of entries) {
       for (const job of entry.jobs) {
-        result[job.cupsJobId] = states.get(job.cupsJobId) ?? { state: 'archived', message: '' };
+        result[job.cupsJobId] = states.get(job.cupsJobId) ?? { state: 'archived', message: '', pagesDone: null };
       }
     }
     return result;

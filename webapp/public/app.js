@@ -2,7 +2,9 @@ import { t, has, setLang, getLang, detectLang, applyTranslations } from './i18n.
 import * as api from './api.js';
 import { renderPdf } from './preview.js';
 import { confirmAction } from './confirm.js';
+import { initPrinterWizard, openPrinterWizard } from './printer-wizard.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
+import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
 import {
   initScan, showScanView, hideScanView, showScansView, hideScansView, refreshScanLanguage,
 } from './scan/scan-app.js';
@@ -498,7 +500,10 @@ async function loadOptions() {
   jobChanged();
 }
 
-async function loadPrinters() {
+async function loadPrinters(selectName) {
+  if (selectName) {
+    saved.lastPrinter = selectName;
+  }
   try {
     state.printers = await api.listPrinters();
   } catch (err) {
@@ -538,6 +543,42 @@ function bindRename() {
   $('rename-form').addEventListener('submit', () => {
     saveRename($('rename-input').value);
   });
+}
+
+async function removeSelectedPrinter() {
+  const printer = state.printers.find((p) => p.name === state.printer);
+  if (!printer) {
+    return;
+  }
+  const confirmed = await confirmAction({
+    title: t('printer.remove.title'),
+    text: t('printer.remove.text', { name: printer.label ?? printer.name }),
+    confirmLabel: t('printer.remove.confirm'),
+  });
+  if (!confirmed) {
+    return;
+  }
+  try {
+    await api.removePrinter(printer.name);
+    showSnackbar(t('printer.remove.done'));
+    await loadPrinters();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+function bindPrinterManagement() {
+  initPrinterWizard({
+    errorText,
+    onChange: async (selectName) => {
+      await loadPrinters(selectName);
+      showSnackbar(t('printer.add.done'));
+    },
+  });
+  for (const button of document.querySelectorAll('[data-add-printer]')) {
+    button.addEventListener('click', openPrinterWizard);
+  }
+  $('remove-button').addEventListener('click', removeSelectedPrinter);
 }
 
 // Reads a number input, clamps it into [min, max] and writes the clamped value back.
@@ -669,11 +710,10 @@ async function print() {
     if (hasInvalidRange() || !hasSelectedFiles()) {
       return;
     }
-    const { historyError } = await api.print(buildJob());
+    const { jobs, historyError } = await api.print(buildJob());
+    trackPrintedJobs(jobs);
     if (historyError) {
       showSnackbar(t('print.historyError'), { error: true });
-    } else {
-      showSnackbar(t('print.done'));
     }
   } catch (err) {
     showError(err);
@@ -808,6 +848,7 @@ async function toggleLang() {
   if (isModuleOn('print')) {
     renderFiles();
     renderOptions();
+    renderJobs();
     if (currentView === 'history') {
       showHistory();
     }
@@ -838,6 +879,7 @@ function bindEvents() {
   bindDragAndDrop();
   bindSettings();
   bindRename();
+  bindPrinterManagement();
 
   $('tabs').addEventListener('click', (event) => {
     const tab = event.target.closest('[data-tab]');
@@ -891,6 +933,7 @@ async function init() {
   }
 
   initHistory({ showError, showSnackbar });
+  initJobs();
   state.merge = saved.merge;
   $('merge').checked = saved.merge;
   updateImagesPerSheetHelp();

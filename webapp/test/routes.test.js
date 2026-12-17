@@ -31,17 +31,28 @@ function fakeCups() {
     async renamePrinter(name, label) {
       calls.push({ name, label });
     },
+    async probePrinter(address) {
+      calls.push({ probe: address });
+      return { uri: 'ipp://10.0.0.5/ipp/print', model: 'Laser X', suggestedName: 'Laser_X' };
+    },
+    async addPrinter(name, uri) {
+      calls.push({ add: name, uri });
+    },
+    async removePrinter(name) {
+      calls.push({ remove: name });
+      if (name !== 'office') throw new InvalidInputError('unknown printer');
+    },
     async printPdf(name, pdf, options, copies) {
       calls.push({ name, pdf, options, copies });
       return { jobId: `${name}-${calls.length}` };
     },
     async getJobStates() {
-      return new Map([['office-1', { state: 'printing', message: 'warming up' }]]);
+      return new Map([['office-1', { state: 'printing', message: 'warming up', pagesDone: 1 }]]);
     },
   };
 }
 
-async function setup({ cups = fakeCups(), maxUploadBytes } = {}) {
+async function setup({ cups = fakeCups(), maxUploadBytes, discoverPrinters = async () => [] } = {}) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'webapp-routes-'));
   const config = { ...loadConfig({}), dataDir };
   if (maxUploadBytes) config.maxUploadBytes = maxUploadBytes;
@@ -50,7 +61,7 @@ async function setup({ cups = fakeCups(), maxUploadBytes } = {}) {
   // No real reverse DNS in tests.
   const requester = (info) => describeRequester(info, { reverse: async () => [] });
   const app = buildApp(config, {
-    store, convert: { toPdf }, cups, history, requester,
+    store, convert: { toPdf }, cups, history, requester, discoverPrinters,
   });
   return {
     app, cups, dataDir, history, store,
@@ -258,6 +269,110 @@ test('PATCH printer without a label is rejected', async () => {
   assert.equal(cups.calls.length, 0);
 });
 
+test('GET printers/discover returns the discovered printers, not captured by /:name', async () => {
+  const found = [{ name: 'Laser X', address: '10.0.0.5', port: 631, model: 'Laser X' }];
+  const { app, cups } = await setup({ discoverPrinters: async () => found });
+  const res = await app.inject({ method: 'GET', url: '/api/printers/discover' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { printers: found });
+  assert.deepEqual(cups.calls, []);
+});
+
+test('GET printers/discover maps a discovery failure to 502 discovery_failed', async () => {
+  const { app } = await setup({
+    discoverPrinters: async () => { throw new Error('mDNS failed: bind failed'); },
+  });
+  const res = await app.inject({ method: 'GET', url: '/api/printers/discover' });
+  assert.equal(res.statusCode, 502);
+  assert.deepEqual(res.json(), { code: 'discovery_failed', message: 'mDNS failed: bind failed' });
+});
+
+test('POST printers/probe returns probe result', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: '10.0.0.5' } });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { uri: 'ipp://10.0.0.5/ipp/print', model: 'Laser X', suggestedName: 'Laser_X' });
+  assert.deepEqual(cups.calls, [{ probe: '10.0.0.5' }]);
+});
+
+test('POST printers/probe without address is rejected', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: {} });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  assert.equal(cups.calls.length, 0);
+});
+
+test('POST printers/probe maps InvalidInputError to 400 and CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  cups.probePrinter = async () => { throw new InvalidInputError('bad address'); };
+  let res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: 'x' } });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  cups.probePrinter = async () => { throw new CupsError('unreachable'); };
+  res = await app.inject({ method: 'POST', url: '/api/printers/probe', payload: { address: 'x' } });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
+test('POST printers adds a printer and returns 201 with its name', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({
+    method: 'POST', url: '/api/printers', payload: { name: 'Laser_X', uri: 'ipp://10.0.0.5/ipp/print' },
+  });
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual(res.json(), { name: 'Laser_X' });
+  assert.deepEqual(cups.calls, [{ add: 'Laser_X', uri: 'ipp://10.0.0.5/ipp/print' }]);
+});
+
+test('POST printers with missing fields is rejected', async () => {
+  const { app, cups } = await setup();
+  for (const payload of [{}, { name: 'a' }, { uri: 'ipp://x' }, { name: { a: 1 }, uri: 'ipp://x' }]) {
+    const res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().code, 'invalid_request');
+  }
+  assert.equal(cups.calls.length, 0);
+});
+
+test('POST printers maps InvalidInputError to 400 and CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  const payload = { name: 'a', uri: 'ipp://x' };
+  cups.addPrinter = async () => { throw new InvalidInputError('bad uri'); };
+  let res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  cups.addPrinter = async () => { throw new CupsError('lpadmin failed'); };
+  res = await app.inject({ method: 'POST', url: '/api/printers', payload });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
+test('DELETE printer removes it', async () => {
+  const { app, cups } = await setup();
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/office' });
+  assert.equal(res.statusCode, 204);
+  assert.deepEqual(cups.calls, [{ remove: 'office' }]);
+});
+
+test('DELETE unknown printer surfaces InvalidInputError as 400', async () => {
+  const { app } = await setup();
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/ghost' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+});
+
+test('DELETE printer maps CupsError to 502', async () => {
+  const cups = fakeCups();
+  const { app } = await setup({ cups });
+  cups.removePrinter = async () => { throw new CupsError('lpadmin failed'); };
+  const res = await app.inject({ method: 'DELETE', url: '/api/printers/office' });
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().code, 'cups_error');
+});
+
 test('preview merges selected files with their page ranges', async () => {
   const { app } = await setup();
   const [a, b, c] = await uploadSample(app, 3);
@@ -284,6 +399,21 @@ test('print with merge false prints each file separately', async () => {
   assert.equal(cups.calls.length, 2);
   assert.equal(cups.calls[0].copies, 2);
   assert.deepEqual(cups.calls[0].options, { Duplex: 'None' });
+});
+
+test('print reply names each job and gives its page count', async () => {
+  const { app } = await setup();
+  await uploadSample(app, 2);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/print',
+    payload: { printer: 'office', merge: false, copies: 1, options: {} },
+  });
+  const { jobs, jobIds } = res.json();
+  assert.deepEqual(jobs, [
+    { jobId: jobIds[0], name: 'sample.pdf', pageCount: 2 },
+    { jobId: jobIds[1], name: 'sample.pdf', pageCount: 2 },
+  ]);
 });
 
 test('preview with merge off ignores imagesPerSheet', async () => {
@@ -552,8 +682,8 @@ test('history status maps missing jobs to archived', async () => {
   const res = await app.inject('/api/history/status');
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.json(), {
-    'office-1': { state: 'printing', message: 'warming up' },
-    'office-2': { state: 'archived', message: '' },
+    'office-1': { state: 'printing', message: 'warming up', pagesDone: 1 },
+    'office-2': { state: 'archived', message: '', pagesDone: null },
   });
 });
 
@@ -705,7 +835,12 @@ test('print reports historyError when history cannot be written', async () => {
 
   const res = await print(app, { printer: 'office' });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { jobIds: ['office-1'], historyId: null, historyError: true });
+  assert.deepEqual(res.json(), {
+    jobIds: ['office-1'],
+    jobs: [{ jobId: 'office-1', name: 'sample.pdf, sample.pdf', pageCount: 4 }],
+    historyId: null,
+    historyError: true,
+  });
   assert.deepEqual(await queueIds(app), [a.id, b.id]);
 });
 

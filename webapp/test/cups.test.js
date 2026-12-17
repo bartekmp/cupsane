@@ -541,16 +541,41 @@ test('parseSupplies tolerates missing and malformed values', () => {
   ]);
 });
 
-test('getSupplies asks ipptool for the queue and rejects unknown ones', async () => {
-  const run = async (cmd, args) => {
+const QUEUE_URI = 'ipp://h:631/printers/office';
+const SUPPLIES_CSV = `${SUPPLIES_HEADER}\nBlack,60,#000000,toner,10\n`;
+
+function suppliesRun(uriResults) {
+  const asked = [];
+  async function run(cmd, args) {
     if (cmd === 'lpstat' && args[0] === '-r') return { stdout: 'scheduler is running\n', stderr: '' };
-    if (cmd === 'lpstat') return { stdout: 'office\n', stderr: '' };
+    if (cmd === 'lpstat' && args[0] === '-e') return { stdout: 'office\n', stderr: '' };
+    if (cmd === 'lpstat' && args[0] === '-v') {
+      return { stdout: 'device for office: ipp://10.0.0.5/ipp/print\n', stderr: '' };
+    }
     assert.equal(cmd, 'ipptool');
-    assert.equal(args[1], 'ipp://h:631/printers/office');
-    return { stdout: `${SUPPLIES_HEADER}\nBlack,60,#000000,toner,10\n`, stderr: '' };
-  };
+    const uri = args[args.indexOf('-c') + 1];
+    asked.push(uri);
+    return { stdout: uriResults[uri] ?? `${SUPPLIES_HEADER}\n`, stderr: '' };
+  }
+  return { run, asked };
+}
+
+test('getSupplies reads the queue first', async () => {
+  const { run, asked } = suppliesRun({ [QUEUE_URI]: SUPPLIES_CSV });
   const cups = createCups({ server: 'h:631', run });
   assert.equal((await cups.getSupplies('office'))[0].level, 60);
+  assert.deepEqual(asked, [QUEUE_URI]);
+});
+
+test('getSupplies falls back to the printer when the queue knows nothing', async () => {
+  const { run, asked } = suppliesRun({ 'ipp://10.0.0.5/ipp/print': SUPPLIES_CSV });
+  const cups = createCups({ server: 'h:631', run });
+  assert.equal((await cups.getSupplies('office'))[0].level, 60);
+  assert.deepEqual(asked, [QUEUE_URI, 'ipp://10.0.0.5/ipp/print']);
+});
+
+test('getSupplies rejects invalid and unknown queues', async () => {
+  const cups = createCups({ server: 'h:631', run: suppliesRun({}).run });
   await assert.rejects(cups.getSupplies('nope'), InvalidInputError);
   await assert.rejects(cups.getSupplies('bad/name'), InvalidInputError);
 });

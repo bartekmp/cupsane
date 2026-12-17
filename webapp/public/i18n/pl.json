@@ -19,6 +19,8 @@
   "files.merge": "Połącz w jedno zadanie",
   "settings.title": "Ustawienia",
   "settings.printer": "Drukarka",
+  "supplies.title": "Materiały eksploatacyjne",
+  "supplies.low": "Kończy się",
   "settings.noPrinters": "Nie znaleziono drukarek. Podgląd nadal działa.",
   "settings.copies": "Liczba kopii",
   "settings.orientation": "Orientacja",

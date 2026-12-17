@@ -35,3 +35,11 @@ test('formatStatus returns an existing i18n key for every job state', async () =
     assert.ok(en[key], `missing ${key}`);
   }
 });
+
+test('supplyColor accepts only #rrggbb', async () => {
+  const { supplyColor } = await import('../public/format.js');
+  assert.equal(supplyColor('#00FFaa'), '#00FFaa');
+  for (const bad of ['red', '#fff', '#00FFaa;x', 'url(x)', '', null, undefined]) {
+    assert.equal(supplyColor(bad), null);
+  }
+});

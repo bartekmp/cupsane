@@ -718,6 +718,40 @@
   min-inline-size: 0;
 }
 
+/* Toner/ink levels under the printer select. */
+.supplies {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.5rem 1rem;
+}
+
+.supply {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) 1fr 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.supply-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.supply-percent {
+  text-align: end;
+}
+
+.supply progress {
+  color: var(--supply-color, var(--primary));
+}
+
+.supply.low progress,
+.supply.low .supply-percent {
+  color: var(--error);
+}
+
 /* Discovered printers: one bordered row each, checkbox first. */
 .discovered-list {
   display: grid;

@@ -24,3 +24,8 @@ export function formatBytes(bytes, lang = 'en') {
 export function formatStatus(state) {
   return `history.status.${state}`;
 }
+
+// Marker colour from the printer, usable in a style only when it is #rrggbb.
+export function supplyColor(value) {
+  return /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
+}

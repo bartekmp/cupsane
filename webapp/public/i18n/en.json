@@ -19,6 +19,8 @@
   "files.merge": "Merge into one job",
   "settings.title": "Settings",
   "settings.printer": "Printer",
+  "supplies.title": "Supplies",
+  "supplies.low": "Running low",
   "settings.noPrinters": "No printers found. Preview still works.",
   "settings.copies": "Copies",
   "settings.orientation": "Orientation",

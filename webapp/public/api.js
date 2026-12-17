@@ -80,6 +80,10 @@ export function renamePrinter(name, label) {
   return request('PATCH', `/api/printers/${encodeURIComponent(name)}`, { json: { label } });
 }
 
+export function getSupplies(name) {
+  return request('GET', `/api/printers/${encodeURIComponent(name)}/supplies`);
+}
+
 export function discoverPrinters() {
   return request('GET', '/api/printers/discover');
 }

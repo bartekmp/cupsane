@@ -37,6 +37,7 @@ const MAX_SUGGESTED_NAME_LENGTH = 40;
 // Used when the printer reports no marker-low-levels.
 const DEFAULT_LOW_LEVEL = 10;
 const SUPPLY_TYPE_PATTERN = /^(toner|ink)/i;
+const DEVICE_URI_PATTERN = /^ipps?:\/\/[A-Za-z0-9.:-]+\/[A-Za-z0-9._\/-]*$/;
 const MARKER_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 // IPP job-state (name or enum number) -> state shown in the History.
@@ -234,16 +235,41 @@ export function createCups({ server, run }) {
     return parseJobStates(stdout);
   }
 
-  // Toner/ink levels the printer reports to its CUPS queue; [] when it reports none.
+  // Toner/ink levels of a queue; [] when none are known.
   async function getSupplies(name) {
     assertPrinterName(name);
     if (!(await printerExists(name))) {
       throw new InvalidInputError(`unknown printer: ${name}`);
     }
-    const { stdout } = await runTool('ipptool', [
-      '-c', `ipp://${server}/printers/${name}`, GET_SUPPLIES_TEST_FILE,
-    ]);
+    const queueSupplies = await readSupplies(`ipp://${server}/printers/${name}`);
+    if (queueSupplies.length > 0) {
+      return queueSupplies;
+    }
+    // CUPS only learns the markers while printing, so ask the printer itself.
+    const deviceUri = await getDeviceUri(name);
+    if (!deviceUri) {
+      return [];
+    }
+    try {
+      return await readSupplies(deviceUri, { timeoutMs: PROBE_KILL_MS });
+    } catch (err) {
+      if (err instanceof CupsError) {
+        return []; // printer off or unreachable: supplies are a nicety
+      }
+      throw err;
+    }
+  }
+
+  async function readSupplies(uri, opts) {
+    const { stdout } = await runTool('ipptool', ['-T', PROBE_TIMEOUT_SECONDS, '-c', uri, GET_SUPPLIES_TEST_FILE], opts);
     return parseSupplies(stdout);
+  }
+
+  // Network device URI of a queue ("device for NAME: URI"), else null.
+  async function getDeviceUri(name) {
+    const lines = await lpstatLines(['-v', name]);
+    const uri = lines.find((line) => line.startsWith('device for'))?.split(/:\s+/).slice(1).join(': ');
+    return DEVICE_URI_PATTERN.test(uri ?? '') ? uri : null;
   }
 
   // Asks the printer itself (not the local CUPS server) for its model.

@@ -5,6 +5,7 @@ import { confirmAction } from './confirm.js';
 import { uploadWithPassword, promptPassword } from './password.js';
 import { initPrinterWizard, openPrinterWizard } from './printer-wizard.js';
 import { viewForPath } from './route.js';
+import { loadSupplies } from './supplies.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
 import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
 import {
@@ -485,6 +486,7 @@ function renderOptions() {
 
 async function loadOptions() {
   const printer = state.printer;
+  loadSupplies(printer);
   let options = [];
   if (printer) {
     try {
@@ -604,6 +606,11 @@ function bindSettings() {
     state.printer = event.target.value;
     rememberGlobal();
     loadOptions();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && isModuleOn('print')) {
+      loadSupplies(state.printer);
+    }
   });
   $('copies').addEventListener('change', (event) => {
     state.copies = readNumber(event.target, 1);

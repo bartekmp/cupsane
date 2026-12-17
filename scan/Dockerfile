@@ -1,7 +1,7 @@
 # HPLIP 3.26.6+ breaks LEDM scanners over USB ("Error during device I/O"): upstream bug
 # https://bugs.launchpad.net/hplip/+bug/2172090 (http_read counts bytes twice). Build Alpine's hplip
 # with the one-line upstream fix (hplip/fix-ledm-http-read-double-count.patch) until a fixed release lands.
-FROM alpine:edge AS hplip-build
+FROM alpine:edge@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 AS hplip-build
 RUN apk add --no-cache alpine-sdk sudo && \
     adduser -D builder && addgroup builder abuild && \
     echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
@@ -11,7 +11,7 @@ COPY --chown=builder hplip/ ./
 RUN abuild-keygen -a -n -i -q && \
     abuild -r
 
-FROM alpine:edge
+FROM alpine:edge@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83
 COPY --from=hplip-build /home/builder/.local/share/abuild/builder/x86_64/hplip-3*.apk /home/builder/.local/share/abuild/builder/x86_64/hplip-libs-*.apk /home/builder/.local/share/abuild/builder/x86_64/sane-backend-hpaio-*.apk /apks/
 RUN echo 'https://dl-cdn.alpinelinux.org/alpine/edge/community' >> /etc/apk/repositories && \
     apk update && apk --no-cache add \

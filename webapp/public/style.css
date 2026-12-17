@@ -718,6 +718,14 @@
   min-inline-size: 0;
 }
 
+/* "Save as default" / "Reset to defaults" at the bottom of a settings card. */
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+
 /* Toner/ink levels under the printer select. */
 .supplies {
   display: grid;

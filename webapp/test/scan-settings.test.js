@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyPreferences, rememberSettings, restoreScanSettings, pickDevice, presetArea,
+  readScanOverrides, writeScanOverrides, restoreScanSettings, pickDevice, presetArea,
   customArea, scanRequestSettings, saveFormats, defaultScanName,
 } from '../public/scan/scan-settings.js';
 
@@ -18,26 +18,27 @@ const OPTIONS = {
 
 const FULL_BED = { preset: 'full', x: 0, y: 0, width: 215.9, height: 297 };
 
-test('rememberSettings keeps each device separately and remembers the last one', () => {
-  let preferences = emptyPreferences();
-  preferences = rememberSettings(preferences, 'net:host:a', { mode: 'Gray', resolution: 150 });
-  preferences = rememberSettings(preferences, 'net:host:b', { mode: 'Color', resolution: 600 });
-  assert.equal(preferences.lastDevice, 'net:host:b');
-  assert.equal(restoreScanSettings(OPTIONS, preferences.devices['net:host:a']).mode, 'Gray');
-  assert.equal(restoreScanSettings(OPTIONS, preferences.devices['net:host:b']).resolution, 600);
+function fakeStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => { data[key] = String(value); },
+  };
+}
+
+test('readScanOverrides returns empty overrides when nothing or garbage is stored', () => {
+  const empty = { lastDevice: '', devices: {} };
+  assert.deepEqual(readScanOverrides(fakeStorage()), empty);
+  assert.deepEqual(readScanOverrides(fakeStorage({ 'webapp.scan.overrides': '{oops' })), empty);
+  assert.deepEqual(readScanOverrides(fakeStorage({ 'webapp.scan.overrides': '[1]' })), empty);
 });
 
-test('rememberSettings writes only the changed keys: a saved 300 survives a mode change', () => {
-  const before = { lastDevice: 'a', devices: { a: { mode: 'Color', resolution: 300 } } };
-  const after = rememberSettings(before, 'a', { mode: 'Gray' });
-  assert.deepEqual(after.devices.a, { mode: 'Gray', resolution: 300 });
-  assert.deepEqual(before.devices.a, { mode: 'Color', resolution: 300 });
-});
-
-test('rememberSettings writes several keys from one change', () => {
-  const before = { lastDevice: 'a', devices: { a: { format: 'pdf', quality: 'high', mode: 'Color' } } };
-  const after = rememberSettings(before, 'a', { format: 'png', quality: null });
-  assert.deepEqual(after.devices.a, { format: 'png', quality: null, mode: 'Color' });
+test('writeScanOverrides roundtrips per device and the last device', () => {
+  const storage = fakeStorage();
+  const overrides = { lastDevice: 'b', devices: { a: { mode: 'Gray' }, b: { resolution: 600 } } };
+  writeScanOverrides(storage, overrides);
+  assert.deepEqual(readScanOverrides(storage), overrides);
 });
 
 test('pickDevice prefers the last device, then the first one', () => {

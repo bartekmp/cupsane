@@ -151,12 +151,12 @@ export function scanDevices({ refresh = false } = {}) {
   return request('GET', refresh ? '/api/scan/devices?refresh=1' : '/api/scan/devices');
 }
 
-export function getScanPreferences() {
-  return request('GET', '/api/scan/preferences');
+export function getScanDefaults() {
+  return request('GET', '/api/scan/defaults');
 }
 
-export function putScanPreferences(preferences) {
-  return request('PUT', '/api/scan/preferences', { json: preferences });
+export function putScanDefaults(device, settings) {
+  return request('PUT', '/api/scan/defaults', { json: { device, settings } });
 }
 
 export function scanOptions(device) {

@@ -4,8 +4,10 @@
 import { t, has, getLang } from '../i18n.js';
 import * as api from '../api.js';
 import {
-  emptyPreferences, rememberSettings, restoreScanSettings, pickDevice, presetArea,
+  readScanOverrides, writeScanOverrides, restoreScanSettings, pickDevice, presetArea,
 } from './scan-settings.js';
+import { mergeSettings, withOverride, withoutOverride, hasOverride } from '../overrides.js';
+import { confirmAction } from '../confirm.js';
 import { initPreview, renderPreview, clearPreview } from './scan-preview.js';
 import { initPages, loadBatch, refreshPagesLanguage } from './scan-pages.js';
 import { initSave, setSavePageCount, renderSave } from './scan-save.js';
@@ -25,41 +27,80 @@ const state = {
   settings: null, // { source, mode, resolution, area, format, quality }
 };
 
-// Settings kept on the server (see scan-settings.js); `saved` is the working copy.
-const SAVE_DELAY_MS = 300;
-let saved = emptyPreferences();
-let saveTimer = null;
+// Two tiers (see overrides.js): the server's defaults per scanner, shared by everyone,
+// and this browser's overrides, which hold only the fields the user changed.
+let defaults = {}; // device id -> settings
+const overrides = readScanOverrides(localStorage); // { lastDevice, devices }
 
-// The preferences are loaded once, before the first scanner list; failing is not an error.
-let preferencesLoaded = Promise.resolve();
+// Defaults are loaded once, before the first scanner list; failing is not an error.
+let defaultsLoaded = Promise.resolve();
 
-function loadPreferences() {
-  preferencesLoaded = api.getScanPreferences()
-    .then((preferences) => { saved = preferences; })
-    .catch((err) => console.warn('Cannot load scan preferences', err));
-}
-
-// Updates the copy now and sends it once the user stops changing things (last write wins).
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    api.putScanPreferences(saved).catch((err) => console.warn('Cannot save scan preferences', err));
-  }, SAVE_DELAY_MS);
+function loadDefaults() {
+  defaultsLoaded = api.getScanDefaults()
+    .then((response) => { defaults = response.devices; })
+    .catch((err) => console.warn('Cannot load scan defaults', err));
 }
 
 // `changes` are the settings the user just changed, e.g. remember({ mode }).
+// Never called after restoring settings, so a fallback is never saved.
 function remember(changes) {
   if (!state.device || !state.settings) {
     return;
   }
-  saved = rememberSettings(saved, state.device, changes);
-  scheduleSave();
+  overrides.lastDevice = state.device;
+  overrides.devices = withOverride(overrides.devices, state.device, changes);
+  writeScanOverrides(localStorage, overrides);
+  renderDefaultButtons();
 }
 
 // Only the choice of scanner; its settings are saved when the user changes one.
 function rememberDevice() {
-  saved = { ...saved, lastDevice: state.device };
-  scheduleSave();
+  overrides.lastDevice = state.device;
+  writeScanOverrides(localStorage, overrides);
+}
+
+function renderDefaultButtons() {
+  $('scan-reset').hidden = !hasOverride(overrides.devices, state.device);
+}
+
+// Shows the effective settings of the selected scanner: override, else default, else its own default.
+function applyEffectiveSettings() {
+  const saved = mergeSettings(defaults[state.device], overrides.devices[state.device]);
+  state.settings = restoreScanSettings(state.options, saved);
+  renderSettings();
+  renderPreview();
+  renderSave();
+  renderDefaultButtons();
+}
+
+async function saveAsDefault() {
+  const confirmed = await confirmAction({
+    title: t('defaults.confirmTitle'),
+    text: t('defaults.scan.confirmText'),
+    confirmLabel: t('defaults.confirm'),
+  });
+  if (!confirmed || !state.settings) {
+    return;
+  }
+  const device = state.device;
+  const settings = { ...state.settings };
+  try {
+    await api.putScanDefaults(device, settings);
+  } catch (err) {
+    deps.showError(err);
+    return;
+  }
+  defaults[device] = settings;
+  overrides.devices = withoutOverride(overrides.devices, device);
+  writeScanOverrides(localStorage, overrides);
+  renderDefaultButtons();
+  deps.showSnackbar(t('defaults.saved'));
+}
+
+function resetToDefaults() {
+  overrides.devices = withoutOverride(overrides.devices, state.device);
+  writeScanOverrides(localStorage, overrides);
+  applyEffectiveSettings();
 }
 
 // ---------- rendering ----------
@@ -165,20 +206,17 @@ async function loadOptions() {
     return;
   }
   state.options = options;
-  state.settings = restoreScanSettings(options, saved.devices[device]);
-  renderSettings();
-  renderPreview();
-  renderSave();
   // Not remembered: a value the scanner does not offer right now must stay saved.
+  applyEffectiveSettings();
 }
 
 async function loadDevices({ refresh = false } = {}) {
   setLoading(true);
-  await preferencesLoaded;
+  await defaultsLoaded;
   showUnavailable(null);
   try {
     state.devices = await api.scanDevices({ refresh });
-    state.device = pickDevice(state.devices, saved.lastDevice);
+    state.device = pickDevice(state.devices, overrides.lastDevice);
     renderDevices();
     if (state.devices.length === 0) {
       clearSettings();
@@ -240,6 +278,8 @@ function bindSettings() {
     rememberDevice();
   });
   $('scan-refresh').addEventListener('click', () => loadDevices({ refresh: true }));
+  $('scan-save-default').addEventListener('click', saveAsDefault);
+  $('scan-reset').addEventListener('click', resetToDefaults);
 
   $('scan-source').addEventListener('change', (event) => {
     state.settings.source = event.target.value;
@@ -287,7 +327,7 @@ export function initScan({
   deps = {
     config, showSnackbar, showError, showScans,
   };
-  loadPreferences();
+  loadDefaults();
   bindSettings();
   document.addEventListener('visibilitychange', reloadBatchOnReturn);
   window.addEventListener('focus', reloadBatchOnReturn);

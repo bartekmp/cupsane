@@ -1,5 +1,8 @@
-// Scan settings kept per scanner on the server (/api/scan/preferences); the last
-// scanner is kept too. Pure functions, so they can be tested without a DOM.
+// Scan settings: the browser's overrides per scanner (the last scanner too) are kept in
+// localStorage; the server's defaults are in overrides.js terms. Pure functions, so they
+// can be tested without a DOM.
+
+const STORAGE_KEY = 'webapp.scan.overrides';
 
 // UI copy of the server's save formats (src/scan/output.js FORMATS): format -> qualities.
 export const SCAN_FORMATS = {
@@ -40,18 +43,28 @@ const PAPER_AREAS = {
 
 export const AREA_PRESETS = ['a4', 'letter', 'full', 'custom'];
 
-export function emptyPreferences() {
+function emptyOverrides() {
   return { lastDevice: '', devices: {} };
 }
 
-// Preferences with `changes` merged into the saved settings of `device`, which becomes
-// the last one used. Only what the user changed is written, so a value shown as a
-// fallback (the scanner does not offer the saved one right now) is never saved.
-export function rememberSettings(preferences, device, changes) {
+export function readScanOverrides(storage) {
+  let parsed;
+  try {
+    parsed = JSON.parse(storage.getItem(STORAGE_KEY));
+  } catch {
+    return emptyOverrides();
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return emptyOverrides();
+  }
   return {
-    lastDevice: device,
-    devices: { ...preferences.devices, [device]: { ...preferences.devices[device], ...changes } },
+    lastDevice: typeof parsed.lastDevice === 'string' ? parsed.lastDevice : '',
+    devices: parsed.devices && typeof parsed.devices === 'object' ? parsed.devices : {},
   };
+}
+
+export function writeScanOverrides(storage, overrides) {
+  storage.setItem(STORAGE_KEY, JSON.stringify(overrides));
 }
 
 // Id of the scanner to select: the last used one if it still exists, else the first ('' when none).

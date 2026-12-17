@@ -27,10 +27,17 @@ test('rememberSettings keeps each device separately and remembers the last one',
   assert.equal(restoreScanSettings(OPTIONS, preferences.devices['net:host:b']).resolution, 600);
 });
 
-test('rememberSettings does not change the preferences it was given', () => {
-  const before = emptyPreferences();
-  rememberSettings(before, 'a', { mode: 'Gray' });
-  assert.deepEqual(before, { lastDevice: '', devices: {} });
+test('rememberSettings writes only the changed keys: a saved 300 survives a mode change', () => {
+  const before = { lastDevice: 'a', devices: { a: { mode: 'Color', resolution: 300 } } };
+  const after = rememberSettings(before, 'a', { mode: 'Gray' });
+  assert.deepEqual(after.devices.a, { mode: 'Gray', resolution: 300 });
+  assert.deepEqual(before.devices.a, { mode: 'Color', resolution: 300 });
+});
+
+test('rememberSettings writes several keys from one change', () => {
+  const before = { lastDevice: 'a', devices: { a: { format: 'pdf', quality: 'high', mode: 'Color' } } };
+  const after = rememberSettings(before, 'a', { format: 'png', quality: null });
+  assert.deepEqual(after.devices.a, { format: 'png', quality: null, mode: 'Color' });
 });
 
 test('pickDevice prefers the last device, then the first one', () => {

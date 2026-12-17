@@ -47,12 +47,12 @@ function scheduleSave() {
   }, SAVE_DELAY_MS);
 }
 
-// Only called for what the user changed, never after restoring settings from the server.
-function remember() {
+// `changes` are the settings the user just changed, e.g. remember({ mode }).
+function remember(changes) {
   if (!state.device || !state.settings) {
     return;
   }
-  saved = rememberSettings(saved, state.device, state.settings);
+  saved = rememberSettings(saved, state.device, changes);
   scheduleSave();
 }
 
@@ -231,7 +231,7 @@ function selectArea(preset) {
 function onAreaChange() {
   $('scan-area').value = state.settings.area.preset;
   renderAreaSize();
-  remember();
+  remember({ area: state.settings.area });
 }
 
 function bindSettings() {
@@ -243,21 +243,21 @@ function bindSettings() {
 
   $('scan-source').addEventListener('change', (event) => {
     state.settings.source = event.target.value;
-    remember();
+    remember({ source: state.settings.source });
     renderPreview();
   });
   $('scan-mode').addEventListener('change', (event) => {
     state.settings.mode = event.target.value;
-    remember();
+    remember({ mode: state.settings.mode });
     renderPreview();
   });
   $('scan-resolution').addEventListener('change', (event) => {
     state.settings.resolution = Number(event.target.value);
-    remember();
+    remember({ resolution: state.settings.resolution });
   });
   $('scan-area').addEventListener('change', (event) => {
     selectArea(event.target.value);
-    remember();
+    remember({ area: state.settings.area });
   });
 }
 

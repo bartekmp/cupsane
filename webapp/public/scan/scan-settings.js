@@ -44,11 +44,13 @@ export function emptyPreferences() {
   return { lastDevice: '', devices: {} };
 }
 
-// Preferences with `settings` stored for `device`, which becomes the last one used.
-export function rememberSettings(preferences, device, settings) {
+// Preferences with `changes` merged into the saved settings of `device`, which becomes
+// the last one used. Only what the user changed is written, so a value shown as a
+// fallback (the scanner does not offer the saved one right now) is never saved.
+export function rememberSettings(preferences, device, changes) {
   return {
     lastDevice: device,
-    devices: { ...preferences.devices, [device]: { ...settings } },
+    devices: { ...preferences.devices, [device]: { ...preferences.devices[device], ...changes } },
   };
 }
 

@@ -70,13 +70,13 @@ function selectFormat(format) {
   const target = choice();
   target.format = format;
   target.quality = SCAN_FORMATS[format][0] ?? null;
-  deps.remember();
+  deps.remember({ format: target.format, quality: target.quality });
   renderFormats();
 }
 
 function selectQuality(quality) {
   choice().quality = quality;
-  deps.remember();
+  deps.remember({ quality });
 }
 
 async function save() {

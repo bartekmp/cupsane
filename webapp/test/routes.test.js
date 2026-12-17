@@ -177,16 +177,19 @@ test('upload reports password_required and password_wrong with their codes', asy
   assert.deepEqual((await app.inject('/api/files')).json(), []);
 });
 
-test('upload password field works before or after the file', async () => {
+test('upload password field before the file is used, after it is never silently ignored', async () => {
   const convert = fakeProtectedConvert();
   const { app } = await setup({ convert });
   const sample = await fixture('sample.pdf');
   const fields = [{ name: 'password', value: 'secret' }];
 
   assert.equal((await upload(app, [sample], fields)).statusCode, 200);
-  assert.equal((await upload(app, [sample], fields, true)).statusCode, 200);
-  assert.deepEqual(convert.seen, ['secret', 'secret']);
-  assert.equal((await app.inject('/api/files')).json().length, 2);
+  assert.deepEqual(convert.seen, ['secret']);
+
+  const late = await upload(app, [sample], fields, true);
+  assert.equal(late.statusCode, 422);
+  assert.equal(late.json().code, 'password_required');
+  assert.equal((await app.inject('/api/files')).json().length, 1);
 });
 
 test('upload over the size limit returns 413', async () => {

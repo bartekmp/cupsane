@@ -350,25 +350,26 @@ export function registerRoutes(app, config, {
 
   app.get('/api/files', async () => store.list());
 
-  // The optional "password" field applies to every file of the request (the UI sends one file per request).
-  // Parts are read first, so the field works wherever it sits in the multipart body.
+  // The optional "password" field applies to the files that follow it (the UI sends one file per request).
+  // Files are converted as they stream in, so memory stays at one file; hence the password must come first.
   app.post('/api/files', async (request) => {
-    const uploads = [];
+    const added = [];
     let password;
+    let sawFile = false;
     const parts = request.parts({ limits: { fileSize: config.maxUploadBytes } });
     for await (const part of parts) {
       if (part.type === 'field') {
-        if (part.fieldname === 'password') password = part.value;
+        if (part.fieldname !== 'password') continue;
+        if (sawFile) throw new InvalidRequestError('The password field must precede the files');
+        password = part.value;
       } else if (part.fieldname === 'file') {
+        sawFile = true;
         // Throws RequestFileTooLargeError when the file was truncated at the size limit.
-        uploads.push({ buffer: await part.toBuffer(), filename: part.filename, mime: part.mimetype });
+        const original = await part.toBuffer();
+        added.push(await addToQueue(store, convert, original, part.filename, part.mimetype, password));
       } else {
         part.file.resume();
       }
-    }
-    const added = [];
-    for (const { buffer, filename, mime } of uploads) {
-      added.push(await addToQueue(store, convert, buffer, filename, mime, password));
     }
     return added;
   });

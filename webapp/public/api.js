@@ -76,6 +76,10 @@ export function renamePrinter(name, label) {
   return request('PATCH', `/api/printers/${encodeURIComponent(name)}`, { json: { label } });
 }
 
+export function discoverPrinters() {
+  return request('GET', '/api/printers/discover');
+}
+
 export function probePrinter(address) {
   return request('POST', '/api/printers/probe', { json: { address } });
 }

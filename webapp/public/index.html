@@ -417,9 +417,13 @@
       </div>
       <nav>
         <button type="button" id="wizard-find" data-i18n="printer.add.find"></button>
+        <button type="button" class="border" id="wizard-discover" data-i18n="printer.add.discover"></button>
         <progress class="circle small" id="wizard-progress" hidden></progress>
         <span id="wizard-progress-text" data-i18n="printer.add.busy"></span>
       </nav>
+      <output class="invalid" id="wizard-discover-error" hidden></output>
+      <p id="wizard-discover-empty" data-i18n="printer.add.discoverEmpty" hidden></p>
+      <ul class="list border" id="wizard-discovered" hidden></ul>
       <section id="wizard-selection" hidden>
         <p><span data-i18n="printer.add.model"></span> <strong id="wizard-model"></strong></p>
         <div class="field label border" id="wizard-name-field">

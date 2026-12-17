@@ -1,5 +1,5 @@
 // "Add printer" dialog (<dialog id="add-printer-dialog"> in index.html).
-// Network printer: probe an address, then add the queue under a chosen name.
+// Network printer: probe an address (typed, or picked from mDNS discovery), then add the queue under a chosen name.
 
 import { t, has } from './i18n.js';
 import * as api from './api.js';
@@ -36,6 +36,7 @@ function setBusy(value) {
   $('wizard-progress').hidden = !value;
   $('wizard-progress-text').hidden = !value;
   $('wizard-find').disabled = value;
+  $('wizard-discover').disabled = value;
   updateAddButton();
 }
 
@@ -57,6 +58,69 @@ function showSelection({ selectedUri, model, name }) {
   updateAddButton();
 }
 
+function clearDiscovery() {
+  $('wizard-discovered').replaceChildren();
+  $('wizard-discovered').hidden = true;
+  $('wizard-discover-empty').hidden = true;
+  $('wizard-discover-error').hidden = true;
+}
+
+// The address field takes host, plus :port only when it is not the IPP default.
+function pickPrinter(printer) {
+  $('wizard-address').value = printer.port === 631 ? printer.address : `${printer.address}:${printer.port}`;
+  clearDiscovery();
+  findPrinter();
+}
+
+function discoveredItem(printer) {
+  const item = document.createElement('li');
+  item.className = 'wave';
+  item.tabIndex = 0;
+  item.setAttribute('role', 'button');
+
+  const text = document.createElement('div');
+  text.className = 'max';
+  const title = document.createElement('h6');
+  title.className = 'small';
+  title.textContent = printer.name;
+  const detail = document.createElement('div');
+  detail.textContent = [`${printer.address}:${printer.port}`, printer.model].filter(Boolean).join(' - ');
+  text.append(title, detail);
+  item.append(text);
+
+  item.addEventListener('click', () => pickPrinter(printer));
+  item.addEventListener('keydown', pressedEnter(() => pickPrinter(printer)));
+  return item;
+}
+
+async function discover() {
+  if (busy) {
+    return;
+  }
+  clearDiscovery();
+  setAddressError('');
+  setNameError('');
+  $('wizard-selection').hidden = true;
+  uri = '';
+  $('wizard-progress-text').textContent = t('printer.add.discovering');
+  setBusy(true);
+  try {
+    const { printers } = await api.discoverPrinters();
+    if (printers.length === 0) {
+      $('wizard-discover-empty').hidden = false;
+    } else {
+      $('wizard-discovered').replaceChildren(...printers.map(discoveredItem));
+      $('wizard-discovered').hidden = false;
+    }
+  } catch (err) {
+    $('wizard-discover-error').textContent = wizardErrorText(err);
+    $('wizard-discover-error').hidden = false;
+  } finally {
+    $('wizard-progress-text').textContent = t('printer.add.busy');
+    setBusy(false);
+  }
+}
+
 function resetDialog() {
   uri = '';
   busy = false;
@@ -66,6 +130,8 @@ function resetDialog() {
   $('wizard-progress').hidden = true;
   $('wizard-progress-text').hidden = true;
   $('wizard-find').disabled = false;
+  $('wizard-discover').disabled = false;
+  clearDiscovery();
   setAddressError('');
   setNameError('');
   updateAddButton();
@@ -125,6 +191,7 @@ export function initPrinterWizard({ errorText: errorTextFn, onChange: onChangeFn
   dialog.addEventListener('close', resetDialog);
   $('wizard-cancel').addEventListener('click', () => dialog.close());
   $('wizard-find').addEventListener('click', findPrinter);
+  $('wizard-discover').addEventListener('click', discover);
   $('wizard-add').addEventListener('click', addPrinter);
   $('wizard-address').addEventListener('keydown', pressedEnter(findPrinter));
   $('wizard-address').addEventListener('input', () => {

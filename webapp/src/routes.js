@@ -391,10 +391,11 @@ export function registerRoutes(app, config, {
   app.get('/api/printers', async () => cups.listPrinters());
 
   // Before /:name routes so "discover" is not taken for a printer name.
-  app.get('/api/printers/discover', async () => {
+  app.get('/api/printers/discover', async (request) => {
     try {
       return { printers: await discoverPrinters() };
     } catch (err) {
+      request.log.warn({ err }, 'discovery failed');
       throw new DiscoveryError(err.message);
     }
   });

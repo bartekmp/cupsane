@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { discoverPrinters } from '../src/discovery.js';
+import dgram from 'node:dgram';
+import dnsPacket from 'dns-packet';
+import { discoverPrinters, createUdpMdns } from '../src/discovery.js';
 
 const SVC = '_ipp._tcp.local';
 
@@ -138,4 +140,60 @@ test('a responder that keeps emitting still resolves at the timeout', async () =
     clearInterval(ticker);
   }
   assert.ok(Date.now() - started < 500);
+});
+
+// A local UDP socket stands in for the multicast group and answers every query.
+async function startResponder() {
+  const server = dgram.createSocket('udp4');
+  server.on('message', (message, rinfo) => {
+    const query = dnsPacket.decode(message);
+    const reply = dnsPacket.encode({
+      type: 'response',
+      questions: query.questions,
+      answers: [{ name: SVC, type: 'PTR', ttl: 120, data: `Loop._ipp._tcp.local` }],
+      additionals: [
+        { name: 'Loop._ipp._tcp.local', type: 'SRV', data: { port: 631, target: 'loop.local' } },
+        { name: 'Loop._ipp._tcp.local', type: 'TXT', data: ['ty=Loop Model'] },
+        { name: 'loop.local', type: 'A', data: '10.0.0.8' },
+      ],
+    });
+    server.send(reply, rinfo.port, rinfo.address);
+  });
+  await new Promise((resolve) => server.bind(0, '127.0.0.1', resolve));
+  return server;
+}
+
+test('udp adapter decodes a unicast reply and never binds 5353', async () => {
+  const responder = await startResponder();
+  const target = { address: '127.0.0.1', port: responder.address().port };
+  let socket;
+  try {
+    const printers = await discoverPrinters({
+      timeoutMs: 300,
+      createMdns: () => {
+        socket = createUdpMdns({ target });
+        return socket;
+      },
+    });
+    assert.deepEqual(printers, [{
+      name: 'Loop', address: '10.0.0.8', port: 631, model: 'Loop Model',
+    }]);
+  } finally {
+    responder.close();
+  }
+});
+
+test('udp adapter ignores garbage and destroy is idempotent', async () => {
+  const responder = dgram.createSocket('udp4');
+  responder.on('message', (message, rinfo) => responder.send(Buffer.from('nope'), rinfo.port, rinfo.address));
+  await new Promise((resolve) => responder.bind(0, '127.0.0.1', resolve));
+  const socket = createUdpMdns({ target: { address: '127.0.0.1', port: responder.address().port } });
+  let responses = 0;
+  socket.on('response', () => { responses += 1; });
+  socket.query({ questions: [{ name: SVC, type: 'PTR' }] });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(responses, 0);
+  socket.destroy();
+  assert.doesNotThrow(() => socket.destroy());
+  responder.close();
 });

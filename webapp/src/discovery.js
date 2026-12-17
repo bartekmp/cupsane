@@ -1,11 +1,62 @@
-import mdns from 'multicast-dns';
+import dgram from 'node:dgram';
+import { EventEmitter } from 'node:events';
+import dnsPacket from 'dns-packet';
 
 const SERVICE = '_ipp._tcp.local';
 const SERVICE_SUFFIX = `.${SERVICE}`;
 const MAX_INSTANCES = 50;
 
+const MDNS_TARGET = { address: '224.0.0.251', port: 5353 };
+
+// Minimal mDNS client: query(), on('response' | 'error'), destroy().
+// Binds an ephemeral port instead of 5353 (which the host may already hold);
+// responders answer a non-5353 source by unicast (RFC 6762 section 6.7).
+export function createUdpMdns({ target = MDNS_TARGET } = {}) {
+  const emitter = new EventEmitter();
+  const socket = dgram.createSocket('udp4');
+  let closed = false;
+
+  socket.on('error', (err) => emitter.emit('error', err));
+  socket.on('message', (message) => {
+    let packet;
+    try {
+      packet = dnsPacket.decode(message);
+    } catch {
+      return;
+    }
+    emitter.emit('response', {
+      answers: packet.answers ?? [],
+      additionals: packet.additionals ?? [],
+    });
+  });
+  socket.bind(0, () => {
+    try {
+      socket.setMulticastTTL(255);
+    } catch (err) {
+      emitter.emit('error', err);
+    }
+  });
+
+  emitter.query = ({ questions }) => {
+    const message = dnsPacket.encode({ type: 'query', questions });
+    socket.send(message, target.port, target.address, (err) => {
+      if (err) {
+        emitter.emit('error', err);
+      }
+    });
+  };
+  emitter.destroy = () => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    socket.close();
+  };
+  return emitter;
+}
+
 function defaultCreateMdns() {
-  return mdns();
+  return createUdpMdns();
 }
 
 // TXT data is a list of "key=value" Buffers/strings.

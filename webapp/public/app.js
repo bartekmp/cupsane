@@ -2,6 +2,7 @@ import { t, has, setLang, getLang, detectLang, applyTranslations } from './i18n.
 import * as api from './api.js';
 import { renderPdf } from './preview.js';
 import { confirmAction } from './confirm.js';
+import { uploadWithPassword, promptPassword } from './password.js';
 import { initPrinterWizard, openPrinterWizard } from './printer-wizard.js';
 import { initHistory, showHistory, hideHistory } from './history.js';
 import { initJobs, trackPrintedJobs, renderJobs } from './jobs.js';
@@ -252,7 +253,10 @@ async function uploadFiles(fileList) {
   // One request per file, so one unsupported file does not block the others.
   for (const file of fileList) {
     try {
-      await api.uploadFile(file);
+      await uploadWithPassword(
+        (password) => api.uploadFile(file, password),
+        (wasWrong) => promptPassword(file.name, wasWrong),
+      );
     } catch (err) {
       showSnackbar(`${file.name}: ${errorText(err)}`, { error: true });
     }

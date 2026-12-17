@@ -484,6 +484,22 @@
     <div id="scan-viewer-body" class="scan-viewer-body"></div>
   </dialog>
 
+  <dialog id="password-dialog" closedby="any">
+    <form method="dialog">
+      <h5 id="password-file"></h5>
+      <p data-i18n="password.text"></p>
+      <div class="field label border">
+        <input id="password-input" type="password" autocomplete="off" placeholder=" ">
+        <label data-i18n="password.label"></label>
+        <output class="invalid" id="password-error" data-i18n="error.password_wrong" hidden></output>
+      </div>
+      <nav class="right-align">
+        <button type="button" id="password-skip" class="border" data-i18n="password.skip"></button>
+        <button type="submit" value="ok" data-i18n="password.ok"></button>
+      </nav>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog">
     <form method="dialog">
       <h5 id="confirm-title"></h5>

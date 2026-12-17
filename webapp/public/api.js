@@ -46,8 +46,12 @@ export function listFiles() {
   return request('GET', '/api/files');
 }
 
-export function uploadFile(file) {
+export function uploadFile(file, password) {
   const form = new FormData();
+  // The server reads the password only if it precedes the file.
+  if (password) {
+    form.append('password', password);
+  }
   form.append('file', file, file.name);
   return request('POST', '/api/files', { body: form });
 }

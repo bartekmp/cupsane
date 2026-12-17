@@ -785,17 +785,20 @@
 }
 
 #confirm-dialog,
+#password-dialog,
 #scan-rename-dialog {
   inline-size: min(28rem, calc(100vw - 2rem));
 }
 
 #confirm-dialog::backdrop,
+#password-dialog::backdrop,
 #scan-rename-dialog::backdrop {
   background: rgb(0 0 0 / 0.32);
 }
 
 /* beercss hides every dialog backdrop (and its clicks) unless the dialog is a popover. */
 #confirm-dialog[open]::backdrop,
+#password-dialog[open]::backdrop,
 #add-printer-dialog[open]::backdrop,
 #scan-rename-dialog[open]::backdrop,
 #scan-viewer[open]::backdrop {

@@ -69,6 +69,7 @@ const ERROR_MAP = [
   [InvalidDefaultsError, 400, 'invalid_request'],
 ];
 
+const MAX_DEFAULTS_BYTES = 64 * 1024;
 const DEFAULT_LAYOUT = { paper: 'A4', orientation: 'auto', marginMm: 0, fit: true, imagesPerSheet: 1 };
 
 const patchFileSchema = {
@@ -299,7 +300,7 @@ export async function addToQueue(store, convert, buffer, filename, mime, passwor
 }
 
 export function registerRoutes(app, config, {
-  store, convert, cups, history, requester, discoverPrinters,
+  store, convert, cups, history, requester, discoverPrinters, printDefaults,
 }) {
   async function selectedSources({ withOriginals = false } = {}) {
     const selected = (await store.list()).filter((entry) => entry.selected);
@@ -441,6 +442,13 @@ export function registerRoutes(app, config, {
 
   app.get('/api/printers/:name/supplies', async (request) => {
     return { supplies: await cups.getSupplies(request.params.name) };
+  });
+
+  app.get('/api/print/defaults', async () => ({ printers: await printDefaults.get() }));
+
+  app.put('/api/print/defaults', { bodyLimit: MAX_DEFAULTS_BYTES }, async (request, reply) => {
+    await printDefaults.set(request.body?.printer, request.body?.settings);
+    return reply.code(204).send();
   });
 
   app.get('/api/history', async () => history.list());

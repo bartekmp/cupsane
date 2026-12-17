@@ -59,3 +59,10 @@ test('GET /api/config start ignores a disabled module', async () => {
   const res = await app.inject({ url: '/api/config', headers: { 'x-cupsane-start': 'scan' } });
   assert.equal(res.json().start, null);
 });
+
+test('scan-only: print defaults routes return not_found', async () => {
+  const app = buildApp({ ...loadConfig({}), modules: ['scan'] }, fakeDeps());
+  const res = await app.inject('/api/print/defaults');
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.json().code, 'not_found');
+});

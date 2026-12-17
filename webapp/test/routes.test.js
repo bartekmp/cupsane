@@ -7,6 +7,7 @@ import { PDFDocument } from 'pdf-lib';
 import { loadConfig } from '../src/config.js';
 import { buildApp } from '../src/server.js';
 import { createStore } from '../src/store.js';
+import { createPrintDefaults } from '../src/print-defaults.js';
 import { createHistory } from '../src/history.js';
 import { toPdf, PasswordRequiredError, PasswordWrongError } from '../src/convert.js';
 import { describeRequester } from '../src/requester.js';
@@ -63,11 +64,12 @@ async function setup({
   const config = { ...loadConfig({}), dataDir };
   if (maxUploadBytes) config.maxUploadBytes = maxUploadBytes;
   const store = createStore(dataDir);
+  const printDefaults = createPrintDefaults(dataDir);
   const history = createHistory(path.join(dataDir, 'history'));
   // No real reverse DNS in tests.
   const requester = (info) => describeRequester(info, { reverse: async () => [] });
   const app = buildApp(config, {
-    store, convert, cups, history, requester, discoverPrinters,
+    store, convert, cups, history, requester, discoverPrinters, printDefaults,
   });
   return {
     app, cups, dataDir, history, store,
@@ -969,4 +971,47 @@ test('GET supplies of an unknown printer is a 400', async () => {
   const res = await app.inject('/api/printers/nope/supplies');
   assert.equal(res.statusCode, 400);
   assert.equal(res.json().code, 'invalid_request');
+});
+
+test('print defaults: GET is empty at first, PUT merges one printer and drops unknown keys', async () => {
+  const { app } = await setup();
+  const first = await app.inject('/api/print/defaults');
+  assert.equal(first.statusCode, 200);
+  assert.deepEqual(first.json(), { printers: {} });
+
+  const put = (printer, settings) => app.inject({ method: 'PUT', url: '/api/print/defaults', payload: { printer, settings } });
+  const settings = {
+    orientation: 'landscape', marginMm: 5, fit: false, imagesPerSheet: 4, copies: 3, junk: 1,
+    optionValues: { Duplex: 'DuplexNoTumble', 'bad key!': 'x', PageSize: 7 },
+  };
+  assert.equal((await put('office', settings)).statusCode, 204);
+  assert.equal((await put('other', { fit: true })).statusCode, 204);
+  const second = await app.inject('/api/print/defaults');
+  assert.deepEqual(second.json(), {
+    printers: {
+      office: {
+        orientation: 'landscape', marginMm: 5, fit: false, imagesPerSheet: 4, optionValues: { Duplex: 'DuplexNoTumble' },
+      },
+      other: { fit: true },
+    },
+  });
+});
+
+test('print defaults: wrongly typed fields are dropped, a bad body is 400 invalid_request', async () => {
+  const { app } = await setup();
+  const put = (payload) => app.inject({ method: 'PUT', url: '/api/print/defaults', payload });
+  assert.equal((await put({ printer: 'p', settings: { orientation: 'sideways', marginMm: 99, fit: 'yes', imagesPerSheet: 3 } })).statusCode, 204);
+  assert.deepEqual((await app.inject('/api/print/defaults')).json(), { printers: { p: {} } });
+  for (const payload of [{}, { printer: 'p' }, { printer: '', settings: {} }, { printer: 'p', settings: [] }]) {
+    const res = await put(payload);
+    assert.equal(res.statusCode, 400, JSON.stringify(payload));
+    assert.equal(res.json().code, 'invalid_request');
+  }
+});
+
+test('PUT /api/print/defaults rejects an oversized body', async () => {
+  const { app } = await setup();
+  const payload = { printer: 'p', settings: { optionValues: { A: 'x'.repeat(70 * 1024) } } };
+  const res = await app.inject({ method: 'PUT', url: '/api/print/defaults', payload });
+  assert.equal(res.statusCode, 413);
 });

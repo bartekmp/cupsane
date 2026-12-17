@@ -10,6 +10,7 @@ import { createStore } from './store.js';
 import { toPdf } from './convert.js';
 import { discoverPrinters } from './discovery.js';
 import { createCups } from './cups.js';
+import { createPrintDefaults } from './print-defaults.js';
 import { createHistory } from './history.js';
 import { describeRequester } from './requester.js';
 import { registerErrorHandler, registerRoutes } from './routes.js';
@@ -98,6 +99,7 @@ function buildPrintDeps(config) {
     convert: { toPdf },
     cups: createCups({ server: config.cupsServer }),
     history: createHistory(config.historyDir),
+    printDefaults: createPrintDefaults(config.dataDir),
     discoverPrinters,
   };
 }
